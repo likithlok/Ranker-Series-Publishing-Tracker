@@ -13,7 +13,11 @@ const FLOW_GET_URL = process.env.FLOW_GET_URL || "";
 const FLOW_SAVE_URL = process.env.FLOW_SAVE_URL || "";
 const TEAM_PASSWORD = process.env.TEAM_PASSWORD || "ranker";
 const SECRET = process.env.SESSION_SECRET || crypto.createHash("sha256").update("rs|" + TEAM_PASSWORD).digest("hex");
-const DEMO = !FLOW_GET_URL || !FLOW_SAVE_URL;
+const DATABASE_URL = process.env.DATABASE_URL || "";
+const EXCEL = !!(FLOW_GET_URL && FLOW_SAVE_URL);
+// Where dates are kept: "excel" (through the flows), "db" (Render Postgres, temporary) or "demo" (memory only).
+const MODE = EXCEL ? "excel" : DATABASE_URL ? "db" : "demo";
+const DEMO = MODE === "demo";
 
 const PLAN = JSON.parse(fs.readFileSync(path.join(__dirname, "plan.json"), "utf8"));
 const DATE_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting",
@@ -44,16 +48,31 @@ function nowIST() {
 }
 
 // ---------- data access ----------
-let demoRows = PLAN.rows.map(r => {
-  const o = { ID: r.ID, "On hold at": "", "Updated by": "", "Updated at": "" };
+function blankRow(id) {
+  const o = { ID: id, "Current status": "", "Updated by": "", "Updated at": "" };
   DATE_COLS.forEach(c => (o[c] = ""));
+  const sd = (PLAN.seed || {})[id];
+  if (sd) { Object.entries(sd.values || {}).forEach(([c, v]) => (o[c] = toSerial(v))); o["Current status"] = sd.hold || ""; }
   return o;
-});
+}
+let demoRows = PLAN.rows.map(r => blankRow(r.ID));
+
+// ---------- temporary database (Render Postgres) ----------
+let pool = null;
+async function db() {
+  if (pool) return pool;
+  const { Pool } = require("pg");
+  pool = new Pool({ connectionString: DATABASE_URL, ssl: /render\.com|sslmode=require/.test(DATABASE_URL) ? { rejectUnauthorized: false } : false, max: 3 });
+  await pool.query("CREATE TABLE IF NOT EXISTS tracker_rows (id TEXT PRIMARY KEY, data JSONB NOT NULL)");
+  for (const r of PLAN.rows) await pool.query("INSERT INTO tracker_rows (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [r.ID, blankRow(r.ID)]);
+  return pool;
+}
+async function dbRows() { const { rows } = await (await db()).query("SELECT data FROM tracker_rows"); return rows.map(r => r.data); }
 let cache = null, cacheAt = 0;
 
 function normalise(list) {
   return list.filter(r => IDS.has(r.ID)).map(r => {
-    const o = { ID: r.ID, hold: r["On hold at"] || "", by: r["Updated by"] || "", at: r["Updated at"] || "" };
+    const o = { ID: r.ID, hold: r["Current status"] || r["On hold at"] || "", by: r["Updated by"] || "", at: r["Updated at"] || "" };
     DATE_COLS.forEach(c => (o[c] = toIso(r[c])));
     return o;
   });
@@ -68,6 +87,7 @@ async function callFlow(url, body) {
 
 async function getRows(force) {
   if (DEMO) return normalise(demoRows);
+  if (MODE === "db") return normalise(await dbRows());
   if (!force && cache && Date.now() - cacheAt < 15000) return cache;
   const out = await callFlow(FLOW_GET_URL, { action: "get" });
   const list = Array.isArray(out) ? out : (out && (out.value || out.body || out.rows)) || [];
@@ -88,13 +108,15 @@ async function saveRow(p) {
     body[c] = toSerial(v);
   }
   const hold = p.holdChanged === false ? (latest.hold || "") : (p.hold || "");
-  if (hold && !DATE_COLS.includes(hold)) throw new Error("Bad hold value");
-  body["On hold at"] = hold;
+  if (hold && !DATE_COLS.includes(hold)) throw new Error("Bad current status");
+  body["Current status"] = hold;
   body["Updated by"] = String(p.by || "").slice(0, 60);
   body["Updated at"] = nowIST();
   if (DEMO) {
     const r = demoRows.find(x => x.ID === p.ID);
     Object.assign(r, body);
+  } else if (MODE === "db") {
+    await (await db()).query("UPDATE tracker_rows SET data = $2 WHERE id = $1", [p.ID, body]);
   } else {
     await callFlow(FLOW_SAVE_URL, body);
     cache = null;
@@ -138,11 +160,32 @@ http.createServer(async (req, res) => {
       if (!authed(req)) return send(res, 401, { error: "Sign in" });
       if (url.pathname === "/api/data" && req.method === "GET") {
         const rows = await getRows(url.searchParams.get("fresh") === "1");
-        return send(res, 200, { demo: DEMO, rows, meta: PLAN.rows, plan: PLAN.plan, today: nowIST().slice(0, 10) });
+        return send(res, 200, { demo: DEMO, mode: MODE, canSync: EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: PLAN.plan, signoff: PLAN.signoff || {}, today: nowIST().slice(0, 10) });
       }
       if (url.pathname === "/api/save" && req.method === "POST") {
         return send(res, 200, await saveRow(await readBody(req)));
       }
+    if (url.pathname === "/api/export.csv" && req.method === "GET") {
+      const rows = Object.fromEntries((await getRows(true)).map(r => [r.ID, r]));
+      const head = ["Exam", "Module", "Subject", "Chapter", ...DATE_COLS, "ID", "Current status", "Updated by", "Updated at"];
+      const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+      const lines = [head.join(",")].concat(PLAN.rows.map(m => { const r = rows[m.ID] || {};
+        return [m.Exam, m.Module, m.Subject, m.Chapter, ...DATE_COLS.map(c => r[c] || ""), m.ID, r.hold || "", r.by || "", r.at || ""].map(q).join(","); }));
+      res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="ranker-tracker-dates.csv"' });
+      return res.end("\ufeff" + lines.join("\r\n"));
+    }
+    if (url.pathname === "/api/sync-to-excel" && req.method === "POST") {
+      // One-time copy of the temporary database into Excel, once the flows are set up.
+      if (!EXCEL || !DATABASE_URL) return send(res, 400, { error: "Needs both the flow addresses and DATABASE_URL set in Render" });
+      let n = 0;
+      for (const r of await dbRows()) {
+        const row = { ...r, "Current status": r["Current status"] || r["On hold at"] || "" }; delete row["On hold at"];
+        if (!DATE_COLS.some(c => row[c]) && !row["Current status"]) continue;
+        await callFlow(FLOW_SAVE_URL, row); n++;
+      }
+      cache = null;
+      return send(res, 200, { ok: true, copied: n });
+    }
       return send(res, 404, { error: "Not found" });
     }
     if (url.pathname === "/healthz") return send(res, 200, { ok: true, demo: DEMO });
@@ -155,4 +198,4 @@ http.createServer(async (req, res) => {
     console.error(e);
     send(res, 502, { error: String(e.message || e) });
   }
-}).listen(PORT, () => console.log(`Tracker on :${PORT}${DEMO ? " (demo mode: no flow URLs set)" : ""}`));
+}).listen(PORT, () => console.log(`Tracker on :${PORT} (storage: ${MODE})`));
