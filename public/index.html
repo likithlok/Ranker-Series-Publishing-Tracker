@@ -139,6 +139,18 @@ table.owners td,table.owners th{font-size:12.5px;padding:7px 10px}
 .legend .lt{font-weight:600;color:var(--ink)}
 @media (max-width:1000px){.deptgrid{grid-template-columns:1fr}}
 
+/* roles */
+.rolebadge{background:#fff;color:var(--brand);border-radius:20px;padding:4px 10px;font-weight:700;font-size:12px;white-space:nowrap}
+.rolebadge.view{background:#fde68a;color:#7a5210}
+.grid td.c input:disabled,.step input:disabled{color:var(--ink);opacity:.75;cursor:not-allowed;background:transparent}
+select:disabled{opacity:.6;cursor:not-allowed}
+
+/* activity */
+.sel{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}
+.iconbtn2{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;color:var(--brand)}
+.iconbtn2:hover{background:var(--brand-soft)}
+.logt td{font-size:13px;vertical-align:top} .logt td.nw{white-space:nowrap}
+
 /* chapter cards */
 .chap{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
 .chap.dirty{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
@@ -218,7 +230,7 @@ const CHAP_STEPS = STEPS.filter(s=>s.track!=="Final book"), FINAL_STEPS = STEPS.
 const SUBJECTS = {NEET:["Physics","Chemistry","Biology","All subjects"], JEE:["Physics","Chemistry","Mathematics","All subjects"]};
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-const S = {view:"progress", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", module:1, subject:"Physics", me:localStorage.getItem("rs_me")||"",
+const S = {view:"progress", log:null, logWho:"All", logExam:"All", logQ:"", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", module:1, subject:"Physics", me:localStorage.getItem("rs_me")||"",
            data:null, edits:{}, rowMsg:{}, error:"", busy:false, taskFilter:"pending", loadedAt:null};
 const $ = s=>document.querySelector(s);
 const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -239,7 +251,13 @@ async function load(fresh){
     S.data = j; S.error=""; S.loadedAt=new Date();
     S.rows = Object.fromEntries(j.rows.map(r=>[r.ID,r]));
     S.meta = j.meta; S.plan = j.plan; S.today = j.today;
+    S.role=j.role||"admin"; S.roleLabel=j.roleLabel||"";
+    S.metaById=Object.fromEntries(j.meta.map(r=>[r.ID,r]));
     S.people = [...new Set(Object.values(j.plan).flatMap(p=>Object.values(p).map(x=>x[1])))].sort();
+    if(S.role.startsWith("member:")){ S.me=S.role.slice(7); }
+    else if(S.role.startsWith("dept:")){ const d=S.role.slice(5); S.people=[...new Set(deptCells(d).map(x=>S.plan[x.r.ID]?.[x.code]?.[1]).filter(Boolean))].sort(); if(!S.dept) S.dept=d; }
+    if(S.me && !S.people.includes(S.me)) S.me="";
+    if(isViewer() && ["update","tasks"].includes(S.view)) S.view="progress";
     render();
   }catch(e){ if(e.message!=="signin"){ S.error="Couldn't load the tracker: "+e.message; render(); } }
 }
@@ -247,6 +265,16 @@ async function load(fresh){
 /* ---------- status logic ---------- */
 function valueOf(id,col){ const e=S.edits[id]; if(e && col in e) return e[col]; return S.rows[id]?.[col]||""; }
 function holdOf(id){ const e=S.edits[id]; if(e && "hold" in e) return e.hold; return S.rows[id]?.hold||""; }
+const DTP_COLS=["T Final Setting","O Print Ready"];
+function canEditC(id,col){
+  const r=S.role; if(r==="admin") return true; if(!r||r==="view") return false;
+  const m=S.metaById[id]; if(!m) return false;
+  if(r.startsWith("member:")){ const code=STEPS.find(x=>x.col===col)?.code; return S.plan[id]?.[code]?.[1]===r.slice(7); }
+  if(m.Subject==="All subjects") return false;
+  const d=r.slice(5); if(d==="DTP") return DTP_COLS.includes(col);
+  return m.Subject===d && CHAP_STEPS.some(x=>x.col===col);
+}
+const isViewer=()=>S.role==="view";
 function isLate(id,code){ const s=BY[code], plan=S.plan[id]?.[code]?.[0]; return !valueOf(id,s.col) && !!plan && plan<S.today; }
 function stepState(id,code){
   const s=BY[code], done=valueOf(id,s.col), plan=S.plan[id]?.[code]?.[0];
@@ -285,24 +313,26 @@ function render(){
   const dirty=Object.keys(S.edits).length;
   const people=S.people.map(p=>`<option ${p===S.me?"selected":""}>${esc(p)}</option>`).join("");
   $("#app").innerHTML = `
-  ${S.data.mode==="demo"?`<div class="demo">Demo mode: no storage is set up yet, so changes here are not saved.</div>`
+  ${isViewer()?"":S.data.mode==="demo"?`<div class="demo">Demo mode: no storage is set up yet, so changes here are not saved.</div>`
    :S.data.mode==="db"?`<div class="demo">Dates are saved in the tracker's temporary database, not yet in the Excel file. <a href="/api/export.csv">Download a copy (CSV)</a></div>`
    :S.data.canSync?`<div class="demo">Excel is connected. <button class="btn" id="syncx">Copy dates from the temporary database into Excel</button></div>`:""}
   <header>
     <div class="top">
       <h1>Ranker Series Publishing Tracker<small>Grade 12 · NEET &amp; JEE · Modules 1–6</small></h1>
-      <div class="me"><span class="today">Today ${fmt(S.today)}</span> <span class="you">You are</span>
-        <select id="me"><option value="">Choose your name</option>${people}</select>
-        <button class="iconbtn" id="refresh" title="Get the latest from Excel">↻</button>
+      <div class="me"><span class="today">Today ${fmt(S.today)}</span>
+        <span class="rolebadge ${isViewer()?"view":""}" title="Your login">${esc(S.roleLabel)}</span>
+        ${isViewer()||S.role.startsWith("member:")?"":`<span class="you">You are</span><select id="me"><option value="">Choose your name</option>${people}</select>`}
+        <button class="iconbtn" id="refresh" title="Get the latest">↻</button>
+        <button class="iconbtn" id="signout" title="Sign out">Sign out</button>
       </div>
     </div>
     <nav>
-      ${[["progress","Progress"],["level","Module level"],["dept","My department"],["update","Update dates"],["tasks","My tasks"]].map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
+      ${[["progress","Progress"],["level","Module level"],["dept",isViewer()?"Departments":"My department"],["update","Update dates"],["tasks","My tasks"],["activity","Activity"]].filter(([k])=>!(isViewer()&&(k==="update"||k==="tasks"))).map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
     </nav>
   </header>
-  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="dept"?viewDept():S.view==="update"?viewUpdate():viewTasks()}</main>
+  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="dept"?viewDept():S.view==="activity"?viewActivity():S.view==="update"?viewUpdate():viewTasks()}</main>
   <div class="toast" id="toast"></div>
-  <div class="savebar ${dirty?"show":""}"><div class="in">
+  <div class="savebar ${dirty&&!isViewer()?"show":""}"><div class="in">
     <span>${dirty} ${dirty===1?"chapter":"chapters"} changed</span>
     <button class="no" id="discard">Discard</button>
     <button class="go" id="saveall" ${S.busy?"disabled":""}>${S.busy?"Saving…":S.data.mode==="excel"?"Save to Excel":"Save"}</button>
@@ -468,9 +498,9 @@ function viewDept(){
       </tbody></table></div></div>
   <h2 class="sec">Steps to act on</h2>
   <div class="pick"><span class="seg">${[["late",`Overdue (${pend.filter(x=>x.late).length})`],["soon","Due in next 2 days"],["now","In progress"],["all","All pending"]].map(([v,l])=>`<button data-dfilter="${v}" class="${f===v?"on":""}">${l}</button>`).join("")}</span></div>
-  ${show.length?`<table><thead><tr><th>Due</th><th>Book</th><th>Chapter</th><th>Step</th><th>Owner</th><th>Status</th><th>Mark done</th></tr></thead><tbody>
+  ${show.length?`<table><thead><tr><th>Due</th><th>Book</th><th>Chapter</th><th>Step</th><th>Owner</th><th>Status</th><th>${isViewer()?"":"Mark done"}</th></tr></thead><tbody>
   ${show.slice(0,200).map(x=>{const s=BY[x.code]; return `<tr><td>${fmt(x.plan)}</td><td>${x.r.Exam} M${x.r.Module}${dept==="DTP"?" · "+esc(x.r.Subject):""}</td><td>${esc(x.r.Chapter)}</td><td>${s.track} · ${s.name}</td><td>${esc(x.owner)}</td><td>${badge(x)}</td>
-    <td><div class="act"><input type="date" value="${S.today}" id="d_${x.r.ID}_${x.code}"><button class="btn" data-done="${x.r.ID}|${x.code}">Done</button></div>${S.rowMsg[x.r.ID+x.code]||""}</td></tr>`;}).join("")}
+    <td>${canEditC(x.r.ID,BY[x.code].col)?`<div class="act"><input type="date" value="${S.today}" id="d_${x.r.ID}_${x.code}"><button class="btn" data-done="${x.r.ID}|${x.code}">Done</button></div>`:`<span class="muted">—</span>`}${S.rowMsg[x.r.ID+x.code]||""}</td></tr>`;}).join("")}
   </tbody></table>${show.length>200?`<p class="muted">Showing the first 200 of ${show.length}.</p>`:""}`:`<div class="empty">Nothing here.</div>`}`;
 }
 
@@ -479,14 +509,14 @@ function stepBox(id,code){
   return `<div class="step s-${st}">
     <div class="n"><span>${s.name}</span>${st==="hold"?`<span class="pill p-hold">Now</span>`:""}</div>
     <div class="o" title="${esc(p[1])}">${esc(p[1]||"")}</div>
-    <div class="row"><input type="date" value="${v}" data-id="${id}" data-col="${esc(s.col)}"><button class="tdy" data-id="${id}" data-col="${esc(s.col)}" title="Set to today">Today</button></div>
+    <div class="row">${canEditC(id,s.col)?`<input type="date" value="${v}" data-id="${id}" data-col="${esc(s.col)}"><button class="tdy" data-id="${id}" data-col="${esc(s.col)}" title="Set to today">Today</button>`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}</div>
     <div class="pl ${isLate(id,code)?"late":""}">${v?"Done":st==="hold"?"In progress":"Plan "+fmt(p[0])}${isLate(id,code)?" · overdue":""}</div>
   </div>`;
 }
 function holdSel(id,steps){
-  const h=holdOf(id);
+  const h=holdOf(id), ok=steps.filter(s=>canEditC(id,s.col)), lock=!ok.length||(h&&!canEditC(id,h));
   return `<div class="holdrow">Current status
-    <select data-hold="${id}"><option value="">Not set</option>${steps.map(s=>`<option value="${esc(s.col)}" ${h===s.col?"selected":""}>${s.track==="Final book"?"":s.track+" · "}${s.name}</option>`).join("")}</select>
+    <select data-hold="${id}" ${lock?"disabled":""}><option value="">Not set</option>${steps.filter(s=>canEditC(id,s.col)||h===s.col).map(s=>`<option value="${esc(s.col)}" ${h===s.col?"selected":""}>${s.track==="Final book"?"":s.track+" · "}${s.name}</option>`).join("")}</select>
     ${S.rowMsg[id]||""}</div>`;
 }
 function viewUpdate(){
@@ -524,21 +554,55 @@ function layout(){ return S.layoutPick || (innerWidth<900?"cards":"grid"); }
 function gridView(rows){
   const th=CHAP_STEPS.filter(s=>s.track==="Theory"), ob=CHAP_STEPS.filter(s=>s.track==="Objective");
   const head=st=>{ const own=[...new Set(rows.map(r=>S.plan[r.ID]?.[st.code]?.[1]).filter(Boolean))].join(", ");
-    return `<th>${st.name}<span class="sub">${esc(own)}</span><button class="colbtn" data-colfill="${esc(st.col)}" title="Set today on every empty ${st.name} cell below">Today for all</button></th>`; };
+    return `<th>${st.name}<span class="sub">${esc(own)}</span>${rows.some(r=>canEditC(r.ID,st.col))?`<button class="colbtn" data-colfill="${esc(st.col)}" title="Set today on every empty ${st.name} cell below">Today for all</button>`:""}</th>`; };
   const cell=(id,st)=>{ const v=valueOf(id,st.col), stt=stepState(id,st.code), p=S.plan[id]?.[st.code]||[];
     const chg=S.edits[id] && st.col in S.edits[id];
-    return `<td class="c s-${stt} ${chg?"chg":""}" title="${esc(st.track+" · "+st.name+" · "+(p[1]||""))}"><input type="date" value="${v}" data-id="${id}" data-col="${esc(st.col)}">
+    return `<td class="c s-${stt} ${chg?"chg":""}" title="${esc(st.track+" · "+st.name+" · "+(p[1]||""))}">${canEditC(id,st.col)?`<input type="date" value="${v}" data-id="${id}" data-col="${esc(st.col)}">`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}
       <div class="pl">${stt==="done"?"Done":stt==="hold"?"In progress"+(isLate(id,st.code)?" · late":""):"Plan "+fmt(p[0])+(stt==="late"?" · late":"")}</div></td>`; };
   return `<div class="gridwrap"><table class="grid"><thead>
     <tr class="grp"><th class="ch"></th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th></tr>
     <tr class="cols"><th class="ch">Chapter<span class="sub">and its current status</span></th>${th.map(head).join("")}${ob.map(head).join("")}</tr></thead><tbody>
     ${rows.map(r=>{ const left=CHAP_STEPS.filter(s=>!valueOf(r.ID,s.col)).length, by=S.rows[r.ID]?.by;
-      return `<tr class="${S.edits[r.ID]?"dirty":""}"><td class="ch">${esc(r.Chapter)}<span class="sub">${left?left+" of 10 left":"All done ✓"}${by?` · ${esc(by)}`:""}</span><span class="cur"><select data-hold="${r.ID}" class="${holdOf(r.ID)?"set":""}"><option value="">Current status: not set</option>${CHAP_STEPS.map(st=>`<option value="${esc(st.col)}" ${holdOf(r.ID)===st.col?"selected":""}>Now: ${st.track} · ${st.name}</option>`).join("")}</select></span>${S.rowMsg[r.ID]?`<span class="sub">${S.rowMsg[r.ID]}</span>`:""}</td>
+      return `<tr class="${S.edits[r.ID]?"dirty":""}"><td class="ch">${esc(r.Chapter)}<span class="sub">${left?left+" of 10 left":"All done ✓"}${by?` · ${esc(by)}`:""}</span><span class="cur"><select data-hold="${r.ID}" class="${holdOf(r.ID)?"set":""}" ${!CHAP_STEPS.some(st=>canEditC(r.ID,st.col))||(holdOf(r.ID)&&!canEditC(r.ID,holdOf(r.ID)))?"disabled":""}><option value="">Current status: not set</option>${CHAP_STEPS.filter(st=>canEditC(r.ID,st.col)||holdOf(r.ID)===st.col).map(st=>`<option value="${esc(st.col)}" ${holdOf(r.ID)===st.col?"selected":""}>Now: ${st.track} · ${st.name}</option>`).join("")}</select></span>${S.rowMsg[r.ID]?`<span class="sub">${S.rowMsg[r.ID]}</span>`:""}</td>
         ${CHAP_STEPS.map(st=>cell(r.ID,st)).join("")}</tr>`; }).join("")}
   </tbody></table></div>
-  <p class="muted" style="font-size:12px;margin-top:8px">Type or pick a date in any cell, or use <b>Today for all</b> to fill a whole step. Changed cells get a purple outline; press <b>Save</b> at the bottom.</p>`;
+  <p class="muted" style="font-size:12px;margin-top:8px">${S.role==="admin"?"":"Greyed-out cells belong to other teams and can't be changed with your login. "}Type or pick a date in any cell, or use <b>Today for all</b> to fill a whole step. Changed cells get a purple outline; press <b>Save</b> at the bottom.</p>`;
 }
 function toast(msg,bad){ const t=$("#toast"); if(!t) return; t.textContent=msg; t.style.background=bad?"var(--late)":"var(--done)"; t.classList.add("show"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("show"),2600); }
+
+async function loadLog(){
+  try{ const j=await api("/api/log"); S.log=j.log||[]; }catch(e){ if(e.message==="signin") return; S.log=[]; S.error="Couldn't load the activity log: "+e.message; }
+  if(S.view==="activity") render();
+}
+function viewActivity(){
+  if(S.log===null){ loadLog(); return `<div class="empty">Loading the activity log…</div>`; }
+  const people=[...new Set(S.log.map(x=>x.by).filter(Boolean))].sort();
+  const q=S.logQ.trim().toLowerCase();
+  const list=S.log.filter(x=>(S.logWho==="All"||x.by===S.logWho)&&(S.logExam==="All"||x.exam===S.logExam)&&(!q||(x.chapter+" "+x.changes+" "+x.subject).toLowerCase().includes(q)));
+  const today=S.today, todays=S.log.filter(x=>x.when.startsWith(today)).length;
+  return `<div class="overall"><div class="kpi"><b>${todays}</b><span>Saves today</span></div>
+    <div class="kpi"><b>${S.log.length}</b><span>Saves in the log</span></div>
+    <div class="kpi"><b>${new Set(S.log.filter(x=>x.when.startsWith(today)).map(x=>x.by)).size}</b><span>People active today</span></div>
+    <div class="kpi"><b style="font-size:15px;padding-top:6px">${S.log[0]?esc(S.log[0].when.slice(11,16))+" · "+esc(S.log[0].by):"—"}</b><span>Last save</span></div></div>
+  <div class="pick">
+    <div><span class="lbl">Person</span><select class="sel" id="logwho"><option value="All">Everyone</option>${people.map(p=>`<option ${p===S.logWho?"selected":""}>${esc(p)}</option>`).join("")}</select></div>
+    <div><span class="lbl">Exam</span><span class="seg">${["All","NEET","JEE"].map(e=>`<button data-logexam="${e}" class="${S.logExam===e?"on":""}">${e==="All"?"Both":e}</button>`).join("")}</span></div>
+    <input class="sel" id="logq" placeholder="Search chapter or step" value="${esc(S.logQ)}" style="min-width:220px">
+    <button class="iconbtn2" id="logcsv">Download CSV</button>
+    <button class="iconbtn2" id="logref">↻ Refresh</button></div>
+  ${list.length?`<table class="logt"><thead><tr><th>When</th><th>Who</th><th>Book</th><th>Chapter</th><th>What changed</th></tr></thead><tbody>
+    ${list.slice(0,500).map(x=>`<tr><td class="nw">${esc(x.when.slice(8,10))} ${MON[+x.when.slice(5,7)-1]||""} · ${esc(x.when.slice(11,16))}</td><td>${esc(x.by)}</td>
+      <td class="nw">${esc(x.exam)} M${esc(x.module)} · ${x.subject==="All subjects"?"Full book":esc(x.subject)}</td><td>${esc(x.chapter)}</td>
+      <td>${esc(x.changes).split("; ").join("<br>")}</td></tr>`).join("")}</tbody></table>
+    ${list.length>500?`<p class="muted">Showing the latest 500 of ${list.length}. Download the CSV for all of them.</p>`:""}`
+  :`<div class="empty">${S.log.length?"No saves match these filters.":"No saves yet. Every save on this site is recorded here, with who, when and what changed."}</div>`}
+  <p class="muted" style="font-size:12px">${S.data.mode==="excel"?"The full log is also kept in the Activity log tab of the Excel file.":S.data.mode==="db"?"The log is kept in the temporary database for now.":"Demo mode: the log is not kept."}</p>`;
+}
+function downloadLog(){
+  const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+  const lines=[["When","Who","Exam","Module","Subject","Chapter","ID","What changed"].join(",")].concat(S.log.map(x=>[x.when,x.by,x.exam,x.module,x.subject,x.chapter,x.id,x.changes].map(q).join(",")));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"})); a.download="ranker-tracker-activity-log.csv"; a.click();
+}
 
 function viewTasks(){
   if(!S.me) return `<div class="empty">Choose your name at the top to see the steps you own.</div>`;
@@ -562,7 +626,7 @@ function viewTasks(){
       return `<tr><td>${fmt(x.plan)}</td><td>${x.m.Exam} M${x.m.Module} · ${x.m.Subject==="All subjects"?"Full book":esc(x.m.Subject)}</td>
       <td>${esc(x.m.Chapter)}</td><td>${s.track==="Final book"?"":s.track+" · "}${s.name}</td>
       <td><span class="pill ${badge[x.st][0]}">${badge[x.st][1]}</span> ${x.st!=="done"?(x.ready?`<span class="ready">Ready</span>`:`<span class="wait">Waiting on earlier step</span>`):""}</td>
-      <td>${x.st==="done"?fmt(v):`<div class="act"><input type="date" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
+      <td>${x.st==="done"?fmt(v):canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
   }</tbody></table>`:`<div class="empty">Nothing here. ${S.taskFilter==="pending"?"All your steps are done.":""}</div>`}`;
 }
 
@@ -577,10 +641,13 @@ function setEdit(id,key,val){
   const y=scrollY; render(); scrollTo(0,y);
 }
 function bind(){
-  $("#me").onchange=e=>{S.me=e.target.value; localStorage.setItem("rs_me",S.me); render();};
-  $("#refresh").onclick=()=>{ if(Object.keys(S.edits).length && !confirm("You have unsaved changes. Refresh anyway and lose them?")) return; S.edits={}; load(true); };
+  if($("#me")) $("#me").onchange=e=>{S.me=e.target.value; localStorage.setItem("rs_me",S.me); render();};
+  $("#signout").onclick=async()=>{ if(Object.keys(S.edits).length && !confirm("You have unsaved changes. Sign out anyway?")) return; S.edits={}; try{ await api("/api/logout",{}); }catch(e){} location.href="/"; };
+  $("#refresh").onclick=()=>{ if(Object.keys(S.edits).length && !confirm("You have unsaved changes. Refresh anyway and lose them?")) return; S.edits={}; S.log=null; load(true); };
   document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{S.view=b.dataset.view; render(); scrollTo(0,0);});
-  document.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{const [e,m,sb]=b.dataset.book.split("|"); S.exam=e; S.module=+m; S.subject=sb||"Physics"; S.view="update"; render(); scrollTo(0,0);});
+  document.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{const [e,m,sb]=b.dataset.book.split("|");
+    if(isViewer()){ S.view="level"; S.lvlExam=e; S.lvlSubj=sb||"All"; render(); scrollTo(0,0); return; }
+    S.exam=e; S.module=+m; S.subject=sb||"Physics"; S.view="update"; render(); scrollTo(0,0);});
   document.querySelectorAll("[data-exam]").forEach(b=>b.onclick=()=>{S.exam=b.dataset.exam; if(!SUBJECTS[S.exam].includes(S.subject)) S.subject="Physics"; render();});
   document.querySelectorAll("[data-mod]").forEach(b=>b.onclick=()=>{S.module=+b.dataset.mod; render();});
   document.querySelectorAll("[data-subj]").forEach(b=>b.onclick=()=>{S.subject=b.dataset.subj; render();});
@@ -592,10 +659,15 @@ function bind(){
   document.querySelectorAll("[data-lsubj]").forEach(b=>b.onclick=()=>{S.lvlSubj=b.dataset.lsubj; render();});
   document.querySelectorAll("[data-dept]").forEach(b=>b.onclick=()=>{S.dept=b.dataset.dept; localStorage.setItem("rs_dept",S.dept); render();});
   document.querySelectorAll("[data-dfilter]").forEach(b=>b.onclick=()=>{S.deptFilter=b.dataset.dfilter; render();});
+  if($("#logwho")) $("#logwho").onchange=e=>{S.logWho=e.target.value; render();};
+  if($("#logq")) $("#logq").oninput=e=>{S.logQ=e.target.value; clearTimeout(bind.t); bind.t=setTimeout(()=>{const pos=e.target.selectionStart; render(); const i=$("#logq"); i.focus(); i.setSelectionRange(pos,pos);},250);};
+  document.querySelectorAll("[data-logexam]").forEach(b=>b.onclick=()=>{S.logExam=b.dataset.logexam; render();});
+  if($("#logcsv")) $("#logcsv").onclick=downloadLog;
+  if($("#logref")) $("#logref").onclick=()=>{S.log=null; render();};
   document.querySelectorAll("[data-layout]").forEach(b=>b.onclick=()=>{S.layoutPick=b.dataset.layout; render();});
   document.querySelectorAll("[data-colfill]").forEach(b=>b.onclick=()=>{
     const col=b.dataset.colfill; const rows=S.meta.filter(r=>r.Exam===S.exam&&r.Module===S.module&&r.Subject===S.subject);
-    let n=0; for(const r of rows){ if(!valueOf(r.ID,col)){ S.edits[r.ID]=S.edits[r.ID]||{}; S.edits[r.ID][col]=S.today; n++; } }
+    let n=0; for(const r of rows){ if(!valueOf(r.ID,col)&&canEditC(r.ID,col)){ S.edits[r.ID]=S.edits[r.ID]||{}; S.edits[r.ID][col]=S.today; n++; } }
     const y=scrollY; render(); scrollTo(0,y); toast(n?`Set today on ${n} ${n===1?"chapter":"chapters"}. Press Save at the bottom.`:"Every chapter already has a date for this step.");});
   document.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>markDone(b));
   if($("#syncx")) $("#syncx").onclick=async()=>{ if(!confirm("Copy every date saved in the temporary database into the Excel file? Do this once, right after connecting the flows.")) return;
@@ -609,7 +681,7 @@ function rowPayload(id){
   const e=S.edits[id]||{};
   return {ID:id, values, hold:holdOf(id), by:S.me, changed:Object.keys(e).filter(k=>k!=="hold"), holdChanged:"hold" in e};
 }
-function needName(){ if(S.me) return false; alert("Please choose your name at the top first, so the sheet records who made the change."); $("#me").focus(); return true; }
+function needName(){ if(S.me) return false; alert("Please choose your name at the top first, so the sheet records who made the change."); if($("#me")) $("#me").focus(); return true; }
 async function saveAll(){
   if(needName()||S.busy) return;
   S.busy=true; render();
@@ -621,7 +693,7 @@ async function saveAll(){
     catch(e){ bad++; S.rowMsg[id]=`<span class="failed">Not saved: ${esc(e.message)}</span>`; }
     render();
   }
-  S.busy=false; if(ids.length && !bad) setTimeout(()=>toast(`Saved ${ids.length} ${ids.length===1?"chapter":"chapters"}${S.data.mode==="excel"?" to Excel":""}`),30);
+  S.log=null; S.busy=false; if(ids.length && !bad) setTimeout(()=>toast(`Saved ${ids.length} ${ids.length===1?"chapter":"chapters"}${S.data.mode==="excel"?" to Excel":""}`),30);
   S.error = bad?`${bad} ${bad===1?"chapter":"chapters"} could not be saved. Check your connection and press Save again.`:"";
   render();
 }
@@ -631,7 +703,7 @@ async function markDone(btn){
   btn.disabled=true; btn.textContent="Saving…";
   const p=rowPayload(id); p.values[BY[code].col]=d; p.changed=[BY[code].col]; p.holdChanged=false;
   if(p.hold===BY[code].col){ p.hold=""; p.holdChanged=true; }
-  try{ const r=await api("/api/save",p); S.rows[id][BY[code].col]=d; if(S.rows[id].hold===BY[code].col) S.rows[id].hold=""; S.rows[id].by=S.me; S.rows[id].at=r.at; render(); }
+  try{ const r=await api("/api/save",p); S.log=null; S.rows[id][BY[code].col]=d; if(S.rows[id].hold===BY[code].col) S.rows[id].hold=""; S.rows[id].by=S.me; S.rows[id].at=r.at; render(); }
   catch(e){ S.rowMsg[id+code]=` <span class="failed">${esc(e.message)}</span>`; render(); return; }
   setTimeout(()=>toast(`${BY[code].name} marked done`),30);
 }
@@ -639,7 +711,8 @@ async function markDone(btn){
 /* ---------- sign in ---------- */
 function renderLogin(msg){
   $("#app").innerHTML=`<form class="login" id="lf"><h1>Ranker Series Publishing Tracker</h1>
-    <label class="muted">Team password</label><input type="password" id="pw" autofocus autocomplete="current-password">
+    <label class="muted">Your team's or your own password</label><input type="password" id="pw" autofocus autocomplete="current-password">
+    <p class="muted" style="font-size:12px;margin:-4px 0 12px">Each department has its own password. External viewers use the view-only link they were sent.</p>
     ${msg?`<div class="err">${esc(msg)}</div>`:""}<button class="btn">Open tracker</button></form>`;
   $("#lf").onsubmit=async e=>{e.preventDefault();
     try{ await api("/api/login",{password:$("#pw").value}); load(); }catch(err){ renderLogin(err.message); } };
