@@ -11,7 +11,7 @@
   --ink:#1c2130; --sub:#5d6475; --line:#e3e5ec; --bg:#f6f7fa; --card:#fff;
   --brand:#3d2c8d; --brand-soft:#ece9fa;
   --done:#1f8a5b; --done-soft:#e3f4ec; --late:#c2412d; --late-soft:#fbe9e5;
-  --soon:#b7791f; --soon-soft:#fbf1df; --hold:#7a4fbf; --hold-soft:#f0e9fb; --idle:#8a90a0;
+  --soon:#b7791f; --soon-soft:#fbf1df; --hold:#2563eb; --hold-soft:#e6eefe; --idle:#8a90a0;
 }
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
@@ -31,15 +31,17 @@ nav button:hover{color:#fff}
 nav button.on{color:#fff;border-color:#fff}
 main{max-width:1600px;margin:0 auto;padding:20px 20px 110px}
 .demo{background:var(--soon-soft);color:#7a5210;padding:8px 20px;text-align:center;font-size:13px}
+.demo a{color:#7a5210;font-weight:600}
+.demo .btn{margin-left:8px}
 .muted{color:var(--sub)}
 .err{background:var(--late-soft);color:var(--late);padding:10px 14px;border-radius:10px;margin-bottom:14px}
 
 /* progress */
 .overall{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:12px;margin-bottom:24px}
-.pipe{display:grid;gap:3px;margin:10px 0 4px}
-.pipe .ln{display:flex;align-items:center;gap:3px}
-.pipe .ln em{font-style:normal;font-size:10px;font-weight:700;color:var(--idle);width:12px}
-.pipe .sg{flex:1;height:9px;border-radius:3px;background:#e7e9ef;position:relative;overflow:hidden}
+.pipe{display:grid;gap:6px;margin:14px 0 12px}
+.pipe .ln{display:flex;align-items:center;gap:4px}
+.pipe .ln em{font-style:normal;font-size:11px;font-weight:600;color:var(--sub);width:64px;flex:none}
+.pipe .sg{flex:1;height:12px;border-radius:4px;background:#e7e9ef;position:relative;overflow:hidden}
 .pipe .sg i{position:absolute;left:0;top:0;bottom:0;background:var(--done)}
 .pipe .sg.late{box-shadow:inset 0 0 0 1.5px var(--late)}
 .pipe .sg.hold{box-shadow:inset 0 0 0 1.5px var(--hold)}
@@ -47,20 +49,25 @@ main{max-width:1600px;margin:0 auto;padding:20px 20px 110px}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend b{width:14px;height:9px;border-radius:3px;display:inline-block;background:#e7e9ef}
 .examrow{margin-bottom:26px}
-.examrow h2{font:800 15px Archivo,sans-serif;margin:0 0 10px;letter-spacing:.02em}
-.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px}
-.book{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;text-align:left;transition:box-shadow .15s,border-color .15s}
+.examrow h2{font:800 18px Archivo,sans-serif;margin:0 0 12px;letter-spacing:.02em}
+.books{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+@media (max-width:1200px){.books{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.books{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.books{grid-template-columns:1fr}}
+@media (max-width:1500px){.pipe .ln em{width:56px;font-size:10.5px} .book{padding:16px 14px 14px} .stage{font-size:13px}}
+.book{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;cursor:pointer;text-align:left;transition:box-shadow .15s,border-color .15s}
 .book:hover{border-color:#c9c3ee;box-shadow:0 4px 14px rgba(61,44,141,.08)}
 .book .t{display:flex;justify-content:space-between;align-items:baseline}
-.book b{font:800 16px Archivo,sans-serif}
-.pct{font-weight:600;color:var(--brand)}
+.book b{font:800 19px Archivo,sans-serif}
+.pct{font:800 18px Archivo,sans-serif;color:var(--brand)}
 .bar{height:7px;background:var(--line);border-radius:9px;margin:9px 0 10px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--brand);border-radius:9px}
-.stage{font-size:12.5px;color:var(--sub);min-height:36px}
+.stage{font-size:13.5px;color:var(--sub);min-height:42px;line-height:1.55}
 .stage div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stage strong{color:var(--ink);font-weight:600}
-.foot{display:flex;justify-content:space-between;margin-top:8px;font-size:12px}
-.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #f0f1f5;font-size:13px}
+.foot b{font:600 13px Inter,sans-serif;color:var(--ink)}
+.pill{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600}
 .p-late{background:var(--late-soft);color:var(--late)} .p-done{background:var(--done-soft);color:var(--done)}
 .p-soon{background:var(--soon-soft);color:var(--soon)} .p-hold{background:var(--hold-soft);color:var(--hold)}
 .p-idle{background:#eef0f4;color:var(--idle)}
@@ -93,12 +100,28 @@ table.grid{border:0;border-radius:0;min-width:1100px}
 .grid tr.dirty .ch{box-shadow:inset 3px 0 0 var(--brand)}
 .grid .colbtn{display:block;margin-top:4px;border:0;background:var(--brand-soft);color:var(--brand);border-radius:5px;font-size:10.5px;font-weight:600;padding:2px 6px;cursor:pointer}
 .grid .colbtn:hover{background:#ddd7f7}
-.grid td select{border:1px solid var(--line);border-radius:6px;padding:3px;font-size:12px;max-width:86px;background:#fff}
+.grid .cur{display:block;margin-top:5px} .grid .cur select{border:1px solid var(--line);border-radius:6px;padding:2px 3px;font-size:11.5px;width:100%;background:#fff;font-weight:500}
+.grid .cur select.set{border-color:#2563eb;color:#2563eb;background:#e6eefe}
 .grid .sub{display:block;font-weight:400;font-size:11px;color:var(--sub);margin-top:2px}
 .viewtog{margin-left:auto}
 .subj small{opacity:.75;font-weight:500;margin-left:4px;font-size:11px}
 .toast{position:fixed;right:20px;bottom:80px;background:var(--done);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.15);z-index:20;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
 .toast.show{opacity:1;transform:none}
+
+/* module stage */
+h2.sec{font:800 16px Archivo,sans-serif;margin:26px 0 10px}
+.stagekpis{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px}
+.st-table td,.st-table th{font-size:12.5px}
+.st-table td.now{white-space:pre-line;line-height:1.3}
+.st-table td.now b{font-weight:600}
+.st-table tr{cursor:pointer} .st-table tbody tr:hover td{background:#fafaff}
+.stg{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.stg-0{background:#eef0f4;color:var(--idle)} .stg-1{background:#e6eefe;color:#2563eb} .stg-2{background:var(--soon-soft);color:var(--soon)} .stg-3{background:var(--done-soft);color:var(--done)}
+.heat{min-width:1000px}
+.heat th{text-align:center} .heat td{text-align:center;font-size:12px;font-weight:600;padding:7px 4px}
+.heat td.lab,.heat th.lab{text-align:left;white-space:nowrap}
+.heat thead tr.grp th{background:var(--brand-soft);color:var(--brand);font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+.heatwrap{overflow:auto;border-radius:12px}
 
 /* chapter cards */
 .chap{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
@@ -153,7 +176,7 @@ td input[type=date]{border:1px solid var(--line);border-radius:6px;padding:3px 4
 .login h1{margin-bottom:18px}
 .login input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;margin:6px 0 12px}
 .login .btn{width:100%;padding:10px}
-@media (max-width:640px){.seg{flex-wrap:wrap} .me .you{display:none} .top{gap:10px} .overall{grid-template-columns:repeat(2,1fr)} .step .row{flex-direction:column} .step .tdy{padding:3px} .kpis{grid-template-columns:repeat(2,1fr)} .track{grid-template-columns:1fr} .track>span{padding:0} th:nth-child(4),td:nth-child(4){display:none}}
+@media (max-width:640px){.stagekpis{grid-template-columns:repeat(2,1fr)} .seg{flex-wrap:wrap} .me .you{display:none} .top{gap:10px} .overall{grid-template-columns:repeat(2,1fr)} .step .row{flex-direction:column} .step .tdy{padding:3px} .kpis{grid-template-columns:repeat(2,1fr)} .track{grid-template-columns:1fr} .track>span{padding:0} th:nth-child(4),td:nth-child(4){display:none}}
 </style>
 </head>
 <body>
@@ -208,6 +231,7 @@ async function load(fresh){
 /* ---------- status logic ---------- */
 function valueOf(id,col){ const e=S.edits[id]; if(e && col in e) return e[col]; return S.rows[id]?.[col]||""; }
 function holdOf(id){ const e=S.edits[id]; if(e && "hold" in e) return e.hold; return S.rows[id]?.hold||""; }
+function isLate(id,code){ const s=BY[code], plan=S.plan[id]?.[code]?.[0]; return !valueOf(id,s.col) && !!plan && plan<S.today; }
 function stepState(id,code){
   const s=BY[code], done=valueOf(id,s.col), plan=S.plan[id]?.[code]?.[0];
   if(done) return "done";
@@ -232,7 +256,7 @@ function bookSummary(exam,mod){
   const ch=chaptersOf(exam,mod), fb=fullRow(exam,mod);
   let total=0,done=0,late=0,hold=0;
   const cells=[...ch.flatMap(r=>CHAP_STEPS.map(s=>[r.ID,s.code])), ...FINAL_STEPS.map(s=>[fb.ID,s.code])];
-  for(const [id,c] of cells){ total++; const st=stepState(id,c); if(st==="done")done++; if(st==="late")late++; if(st==="hold")hold++; }
+  for(const [id,c] of cells){ total++; const st=stepState(id,c); if(st==="done")done++; if(isLate(id,c))late++; if(st==="hold")hold++; }
   const stageOf=track=>{ for(const s of STEPS.filter(x=>x.track===track)){ const left=ch.filter(r=>!valueOf(r.ID,s.col)).length; if(left) return {name:s.name,left}; } return null; };
   const th=stageOf("Theory"), ob=stageOf("Objective");
   let fin=null; if(!th&&!ob){ for(const s of FINAL_STEPS){ if(!valueOf(fb.ID,s.col)){ fin=s.name; break; } } }
@@ -245,7 +269,9 @@ function render(){
   const dirty=Object.keys(S.edits).length;
   const people=S.people.map(p=>`<option ${p===S.me?"selected":""}>${esc(p)}</option>`).join("");
   $("#app").innerHTML = `
-  ${S.data.demo?`<div class="demo">Demo mode: the flow addresses aren't set yet, so changes here are not saved to Excel.</div>`:""}
+  ${S.data.mode==="demo"?`<div class="demo">Demo mode: no storage is set up yet, so changes here are not saved.</div>`
+   :S.data.mode==="db"?`<div class="demo">Dates are saved in the tracker's temporary database, not yet in the Excel file. <a href="/api/export.csv">Download a copy (CSV)</a></div>`
+   :S.data.canSync?`<div class="demo">Excel is connected. <button class="btn" id="syncx">Copy dates from the temporary database into Excel</button></div>`:""}
   <header>
     <div class="top">
       <h1>Ranker Series Publishing Tracker<small>Grade 12 · NEET &amp; JEE · Modules 1–6</small></h1>
@@ -255,15 +281,15 @@ function render(){
       </div>
     </div>
     <nav>
-      ${[["progress","Progress"],["update","Update dates"],["tasks","My tasks"]].map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
+      ${[["progress","Progress"],["stage","Module stage"],["update","Update dates"],["tasks","My tasks"]].map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
     </nav>
   </header>
-  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="update"?viewUpdate():viewTasks()}</main>
+  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="stage"?viewStage():S.view==="update"?viewUpdate():viewTasks()}</main>
   <div class="toast" id="toast"></div>
   <div class="savebar ${dirty?"show":""}"><div class="in">
     <span>${dirty} ${dirty===1?"chapter":"chapters"} changed</span>
     <button class="no" id="discard">Discard</button>
-    <button class="go" id="saveall" ${S.busy?"disabled":""}>${S.busy?"Saving…":"Save to Excel"}</button>
+    <button class="go" id="saveall" ${S.busy?"disabled":""}>${S.busy?"Saving…":S.data.mode==="excel"?"Save to Excel":"Save"}</button>
   </div></div>`;
   bind();
 }
@@ -272,16 +298,16 @@ function pipeline(exam,m){
   const ch=chaptersOf(exam,m), fb=fullRow(exam,m);
   const line=(lab,steps,rows)=>`<div class="ln"><em>${lab}</em>${steps.map(st=>{
       const n=rows.length, d=rows.filter(r=>valueOf(r.ID,st.col)).length;
-      const late=rows.some(r=>stepState(r.ID,st.code)==="late"), hold=rows.some(r=>stepState(r.ID,st.code)==="hold");
+      const late=rows.some(r=>isLate(r.ID,st.code)), hold=rows.some(r=>stepState(r.ID,st.code)==="hold");
       return `<span class="sg ${late?"late":hold?"hold":""}" title="${st.track} · ${st.name}: ${d} of ${n} done${late?" · overdue":""}"><i style="width:${n?d*100/n:0}%"></i></span>`;}).join("")}</div>`;
-  return `<div class="pipe">${line("T",STEPS.filter(s=>s.track==="Theory"),ch)}${line("O",STEPS.filter(s=>s.track==="Objective"),ch)}${line("F",FINAL_STEPS,[fb])}</div>`;
+  return `<div class="pipe">${line("Theory",STEPS.filter(s=>s.track==="Theory"),ch)}${line("Objective",STEPS.filter(s=>s.track==="Objective"),ch)}${line("Final book",FINAL_STEPS,[fb])}</div>`;
 }
 function viewProgress(){
   let tot=0,dn=0,late=0,soon=0,pub=0;
   for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]){
     const ch=chaptersOf(exam,m), fb=fullRow(exam,m);
     const cells=[...ch.flatMap(r=>CHAP_STEPS.map(s=>[r.ID,s.code])), ...FINAL_STEPS.map(s=>[fb.ID,s.code])];
-    for(const [id,c] of cells){ tot++; const st=stepState(id,c); if(st==="done")dn++; else if(st==="late")late++; else if(st==="soon")soon++; }
+    for(const [id,c] of cells){ tot++; const st=stepState(id,c); if(st==="done")dn++; else if(isLate(id,c))late++; else if(st==="soon")soon++; }
     if(valueOf(fb.ID,"Ready for Publishing")) pub++;
   }
   return `<div class="overall">
@@ -289,7 +315,7 @@ function viewProgress(){
     <div class="kpi"><b style="color:var(--late)">${late}</b><span>Steps overdue</span></div>
     <div class="kpi"><b style="color:var(--soon)">${soon}</b><span>Due in next 2 days</span></div>
     <div class="kpi"><b style="color:var(--done)">${pub} / 12</b><span>Books ready for publishing</span></div></div>
-  <div class="legend"><span><b style="background:var(--done)"></b>Done</span><span><b style="background:linear-gradient(90deg,var(--done) 50%,#e7e9ef 50%)"></b>Part done</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--late)"></b>Overdue</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--hold)"></b>On hold</span><span>T Theory · O Objective · F Final book</span></div>`+
+  <div class="legend"><span><b style="background:var(--done)"></b>Done</span><span><b style="background:linear-gradient(90deg,var(--done) 50%,#e7e9ef 50%)"></b>Part done</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--late)"></b>Overdue</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--hold)"></b>Has a chapter in progress (current status)</span><span>Each block is one step</span></div>`+
   ["NEET","JEE"].map(exam=>`<section class="examrow"><h2>${exam}</h2><div class="books">${
     [1,2,3,4,5,6].map(m=>{
       const b=bookSummary(exam,m);
@@ -301,25 +327,70 @@ function viewProgress(){
         <div class="t"><b>Module ${m}</b><span class="pct">${b.pct}%</span></div>
         ${pipeline(exam,m)}
         <div class="stage">${stage}</div>
-        <div class="foot"><span class="muted">Publish by ${fmt(b.signoff)}</span>
-        ${b.late?`<span class="pill p-late">${b.late} overdue</span>`:b.hold?`<span class="pill p-hold">${b.hold} on hold</span>`:b.published?`<span class="pill p-done">Done</span>`:`<span class="pill p-done">On track</span>`}</div>
+        <div class="foot"><span class="muted">CRC <b>${fmt(b.signoff)}</b></span>
+        ${b.late?`<span class="pill p-late">${b.late} overdue</span>`:b.hold?`<span class="pill p-hold">${b.hold} in progress</span>`:b.published?`<span class="pill p-done">Done</span>`:`<span class="pill p-done">On track</span>`}</div>
       </button>`;}).join("")}</div></section>`).join("") +
     `<p class="muted" style="font-size:12px">Updated from Excel at ${S.loadedAt.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Hover a bar to see the step; click a module to enter its dates.</p>`;
+}
+
+function trackNow(exam,m,track){
+  const ch=chaptersOf(exam,m), steps=STEPS.filter(s=>s.track===track), n=ch.length;
+  if(steps.every(s=>ch.every(r=>valueOf(r.ID,s.col)))) return {txt:`${track} done`, done:true};
+  const started=ch.some(r=>steps.some(s=>valueOf(r.ID,s.col)||holdOf(r.ID)===s.col||(S.plan[r.ID]?.[s.code]?.[0]||"9")<=S.today));
+  if(!started) return {txt:"Not started", none:true};
+  const s=steps.find(s=>ch.some(r=>!valueOf(r.ID,s.col))); const d=ch.filter(r=>valueOf(r.ID,s.col)).length;
+  return {txt:`<b>${s.name}</b>\n${d} of ${n} done`};
+}
+function moduleStage(exam,m){
+  const ch=chaptersOf(exam,m), fb=fullRow(exam,m);
+  const th=trackNow(exam,m,"Theory"), ob=trackNow(exam,m,"Objective");
+  const allCh=ch.every(r=>CHAP_STEPS.every(s=>valueOf(r.ID,s.col)));
+  const pubd=!!valueOf(fb.ID,"Ready for Publishing");
+  const stage=pubd?3:allCh?2:(th.none&&ob.none)?0:1;
+  const fin=pubd?"Full book done":!allCh?"Waiting for chapters":`<b>${FINAL_STEPS.find(s=>!valueOf(fb.ID,s.col)).name}</b>`;
+  const complete=ch.filter(r=>CHAP_STEPS.every(s=>valueOf(r.ID,s.col))).length;
+  let late=0; for(const r of ch) for(const s of CHAP_STEPS) if(isLate(r.ID,s.code)) late++; for(const s of FINAL_STEPS) if(isLate(fb.ID,s.code)) late++;
+  return {stage, th, ob, fin, complete, n:ch.length, late, signoff:S.data.signoff[exam+"|"+m]};
+}
+const STAGE_NAMES=["Not started","Content in progress","Full book","Ready for Publishing"];
+function viewStage(){
+  const list=[]; for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]) list.push({exam,m,...moduleStage(exam,m)});
+  const cnt=k=>list.filter(x=>x.stage===k).length;
+  const heatCell=(f)=>{ const pct=Math.round(f*100); const a=f===0?0:0.18+0.72*f;
+    return `<td style="background:rgba(31,138,91,${a.toFixed(2)});color:${f>0.6?"#fff":f>0?"var(--ink)":"var(--idle)"}">${pct}%</td>`; };
+  const frac=(exam,m,st)=>{ if(st.track==="Final book") return valueOf(fullRow(exam,m).ID,st.col)?1:0;
+    const ch=chaptersOf(exam,m); return ch.length?ch.filter(r=>valueOf(r.ID,st.col)).length/ch.length:0; };
+  return `<div class="stagekpis">
+    <div class="kpi"><b>${list.length}</b><span>Modules</span></div>
+    ${STAGE_NAMES.map((nm,i)=>`<div class="kpi"><b style="color:${["var(--idle)","#2563eb","var(--soon)","var(--done)"][i]}">${cnt(i)}</b><span>${nm}</span></div>`).join("")}</div>
+  <h2 class="sec">Current stage of each module</h2>
+  <table class="st-table"><thead><tr><th>Exam</th><th>Module</th><th>Stage</th><th>Theory now at</th><th>Objective now at</th><th>Full book now at</th><th>Chapters complete</th><th>Overdue steps</th><th>Final delivery (CRC)</th></tr></thead><tbody>
+  ${list.map(x=>`<tr data-book="${x.exam}|${x.m}"><td>${x.exam}</td><td>${x.m}</td><td><span class="stg stg-${x.stage}">${STAGE_NAMES[x.stage]}</span></td>
+    <td class="now">${x.th.txt}</td><td class="now">${x.ob.txt}</td><td class="now">${x.fin}</td>
+    <td>${x.complete} / ${x.n}</td><td>${x.late?`<span class="pill p-late">${x.late}</span>`:`<span class="muted">0</span>`}</td><td>${fmt(x.signoff)}</td></tr>`).join("")}
+  </tbody></table>
+  <h2 class="sec">Chapters finished at each step</h2>
+  <div class="heatwrap"><table class="heat"><thead>
+    <tr class="grp"><th class="lab"></th><th colspan="4">Theory</th><th colspan="6">Objective</th><th colspan="3">Full book</th></tr>
+    <tr><th class="lab">Module</th>${STEPS.map(st=>`<th>${st.name==="Correction"?"Correction Incorporation":st.name}</th>`).join("")}</tr></thead><tbody>
+    ${list.map(x=>`<tr><td class="lab"><b>${x.exam}</b> Module ${x.m}</td>${STEPS.map(st=>heatCell(frac(x.exam,x.m,st))).join("")}</tr>`).join("")}
+  </tbody></table></div>
+  <p class="muted" style="font-size:12px">Same rules as the Module stage tab in Excel. Click a module row to enter its dates.</p>`;
 }
 
 function stepBox(id,code){
   const s=BY[code], v=valueOf(id,s.col), st=stepState(id,code), p=S.plan[id]?.[code]||[];
   return `<div class="step s-${st}">
-    <div class="n"><span>${s.name}</span>${st==="hold"?`<span class="pill p-hold">Hold</span>`:""}</div>
+    <div class="n"><span>${s.name}</span>${st==="hold"?`<span class="pill p-hold">Now</span>`:""}</div>
     <div class="o" title="${esc(p[1])}">${esc(p[1]||"")}</div>
     <div class="row"><input type="date" value="${v}" data-id="${id}" data-col="${esc(s.col)}"><button class="tdy" data-id="${id}" data-col="${esc(s.col)}" title="Set to today">Today</button></div>
-    <div class="pl ${st==="late"?"late":""}">${v?"Done":"Plan "+fmt(p[0])}${st==="late"?" · overdue":""}</div>
+    <div class="pl ${isLate(id,code)?"late":""}">${v?"Done":st==="hold"?"In progress":"Plan "+fmt(p[0])}${isLate(id,code)?" · overdue":""}</div>
   </div>`;
 }
 function holdSel(id,steps){
   const h=holdOf(id);
-  return `<div class="holdrow">On hold at
-    <select data-hold="${id}"><option value="">Not on hold</option>${steps.map(s=>`<option value="${esc(s.col)}" ${h===s.col?"selected":""}>${s.track==="Final book"?"":s.track+" · "}${s.name}</option>`).join("")}</select>
+  return `<div class="holdrow">Current status
+    <select data-hold="${id}"><option value="">Not set</option>${steps.map(s=>`<option value="${esc(s.col)}" ${h===s.col?"selected":""}>${s.track==="Final book"?"":s.track+" · "}${s.name}</option>`).join("")}</select>
     ${S.rowMsg[id]||""}</div>`;
 }
 function viewUpdate(){
@@ -361,16 +432,15 @@ function gridView(rows){
   const cell=(id,st)=>{ const v=valueOf(id,st.col), stt=stepState(id,st.code), p=S.plan[id]?.[st.code]||[];
     const chg=S.edits[id] && st.col in S.edits[id];
     return `<td class="c s-${stt} ${chg?"chg":""}" title="${esc(st.track+" · "+st.name+" · "+(p[1]||""))}"><input type="date" value="${v}" data-id="${id}" data-col="${esc(st.col)}">
-      <div class="pl">${stt==="done"?"Done":stt==="hold"?"On hold":"Plan "+fmt(p[0])+(stt==="late"?" · late":"")}</div></td>`; };
+      <div class="pl">${stt==="done"?"Done":stt==="hold"?"In progress"+(isLate(id,st.code)?" · late":""):"Plan "+fmt(p[0])+(stt==="late"?" · late":"")}</div></td>`; };
   return `<div class="gridwrap"><table class="grid"><thead>
-    <tr class="grp"><th class="ch"></th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th><th></th></tr>
-    <tr class="cols"><th class="ch">Chapter</th>${th.map(head).join("")}${ob.map(head).join("")}<th>Hold</th></tr></thead><tbody>
+    <tr class="grp"><th class="ch"></th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th></tr>
+    <tr class="cols"><th class="ch">Chapter<span class="sub">and its current status</span></th>${th.map(head).join("")}${ob.map(head).join("")}</tr></thead><tbody>
     ${rows.map(r=>{ const left=CHAP_STEPS.filter(s=>!valueOf(r.ID,s.col)).length, by=S.rows[r.ID]?.by;
-      return `<tr class="${S.edits[r.ID]?"dirty":""}"><td class="ch">${esc(r.Chapter)}<span class="sub">${left?left+" of 10 left":"All done ✓"}${by?` · ${esc(by)}`:""}</span>${S.rowMsg[r.ID]?`<span class="sub">${S.rowMsg[r.ID]}</span>`:""}</td>
-        ${CHAP_STEPS.map(st=>cell(r.ID,st)).join("")}
-        <td><select data-hold="${r.ID}"><option value="">—</option>${CHAP_STEPS.map(st=>`<option value="${esc(st.col)}" ${holdOf(r.ID)===st.col?"selected":""}>${st.track[0]} · ${st.name}</option>`).join("")}</select></td></tr>`; }).join("")}
+      return `<tr class="${S.edits[r.ID]?"dirty":""}"><td class="ch">${esc(r.Chapter)}<span class="sub">${left?left+" of 10 left":"All done ✓"}${by?` · ${esc(by)}`:""}</span><span class="cur"><select data-hold="${r.ID}" class="${holdOf(r.ID)?"set":""}"><option value="">Current status: not set</option>${CHAP_STEPS.map(st=>`<option value="${esc(st.col)}" ${holdOf(r.ID)===st.col?"selected":""}>Now: ${st.track} · ${st.name}</option>`).join("")}</select></span>${S.rowMsg[r.ID]?`<span class="sub">${S.rowMsg[r.ID]}</span>`:""}</td>
+        ${CHAP_STEPS.map(st=>cell(r.ID,st)).join("")}</tr>`; }).join("")}
   </tbody></table></div>
-  <p class="muted" style="font-size:12px;margin-top:8px">Type or pick a date in any cell, or use <b>Today for all</b> to fill a whole step. Changed cells get a purple outline; press <b>Save to Excel</b> at the bottom.</p>`;
+  <p class="muted" style="font-size:12px;margin-top:8px">Type or pick a date in any cell, or use <b>Today for all</b> to fill a whole step. Changed cells get a purple outline; press <b>Save</b> at the bottom.</p>`;
 }
 function toast(msg,bad){ const t=$("#toast"); if(!t) return; t.textContent=msg; t.style.background=bad?"var(--late)":"var(--done)"; t.classList.add("show"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("show"),2600); }
 
@@ -381,10 +451,10 @@ function viewTasks(){
     for(const [code,[plan,owner]] of Object.entries(p)){ if(owner!==S.me) continue;
       const st=stepState(m.ID,code); list.push({m,code,plan,st,ready:st!=="done"&&prevDone(m.ID,code)}); } }
   const pend=list.filter(x=>x.st!=="done");
-  const k={pending:pend.length, late:pend.filter(x=>x.st==="late").length, soon:pend.filter(x=>x.st==="soon").length, done:list.length-pend.length};
-  let show = S.taskFilter==="late"?pend.filter(x=>x.st==="late"): S.taskFilter==="ready"?pend.filter(x=>x.ready): S.taskFilter==="done"?list.filter(x=>x.st==="done"):pend;
+  const k={pending:pend.length, late:pend.filter(x=>isLate(x.m.ID,x.code)).length, soon:pend.filter(x=>x.st==="soon").length, done:list.length-pend.length};
+  let show = S.taskFilter==="late"?pend.filter(x=>isLate(x.m.ID,x.code)): S.taskFilter==="ready"?pend.filter(x=>x.ready): S.taskFilter==="done"?list.filter(x=>x.st==="done"):pend;
   show.sort((a,b)=>(b.ready-a.ready)||a.plan.localeCompare(b.plan)||a.m.ID.localeCompare(b.m.ID)||a.code.localeCompare(b.code));
-  const badge={done:["p-done","Done"],late:["p-late","Overdue"],soon:["p-soon","Due soon"],hold:["p-hold","On hold"],idle:["p-idle","Upcoming"]};
+  const badge={done:["p-done","Done"],late:["p-late","Overdue"],soon:["p-soon","Due soon"],hold:["p-hold","In progress"],idle:["p-idle","Upcoming"]};
   return `<div class="kpis">
     <div class="kpi"><b>${k.pending}</b><span>Pending</span></div>
     <div class="kpi"><b style="color:var(--late)">${k.late}</b><span>Overdue</span></div>
@@ -405,6 +475,7 @@ function setEdit(id,key,val){
   const orig = key==="hold" ? (S.rows[id]?.hold||"") : (S.rows[id]?.[key]||"");
   S.edits[id]=S.edits[id]||{};
   if(val===orig) delete S.edits[id][key]; else S.edits[id][key]=val;
+  if(key!=="hold" && val && holdOf(id)===key){ const ho=S.rows[id]?.hold||""; if(ho==="") delete S.edits[id].hold; else S.edits[id].hold=""; }
   if(!Object.keys(S.edits[id]).length) delete S.edits[id];
   delete S.rowMsg[id];
   const y=scrollY; render(); scrollTo(0,y);
@@ -425,8 +496,11 @@ function bind(){
   document.querySelectorAll("[data-colfill]").forEach(b=>b.onclick=()=>{
     const col=b.dataset.colfill; const rows=S.meta.filter(r=>r.Exam===S.exam&&r.Module===S.module&&r.Subject===S.subject);
     let n=0; for(const r of rows){ if(!valueOf(r.ID,col)){ S.edits[r.ID]=S.edits[r.ID]||{}; S.edits[r.ID][col]=S.today; n++; } }
-    const y=scrollY; render(); scrollTo(0,y); toast(n?`Set today on ${n} ${n===1?"chapter":"chapters"}. Press Save to Excel.`:"Every chapter already has a date for this step.");});
+    const y=scrollY; render(); scrollTo(0,y); toast(n?`Set today on ${n} ${n===1?"chapter":"chapters"}. Press Save at the bottom.`:"Every chapter already has a date for this step.");});
   document.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>markDone(b));
+  if($("#syncx")) $("#syncx").onclick=async()=>{ if(!confirm("Copy every date saved in the temporary database into the Excel file? Do this once, right after connecting the flows.")) return;
+    const b=$("#syncx"); b.disabled=true; b.textContent="Copying… (a few minutes)";
+    try{ const r=await api("/api/sync-to-excel",{}); toast(`Copied ${r.copied} rows into Excel`); load(true); }catch(e){ b.disabled=false; b.textContent="Try copying again"; toast(e.message,true); } };
   $("#discard").onclick=()=>{S.edits={}; render();};
   $("#saveall").onclick=saveAll;
 }
@@ -447,7 +521,7 @@ async function saveAll(){
     catch(e){ bad++; S.rowMsg[id]=`<span class="failed">Not saved: ${esc(e.message)}</span>`; }
     render();
   }
-  S.busy=false; if(ids.length && !bad) setTimeout(()=>toast(`Saved ${ids.length} ${ids.length===1?"chapter":"chapters"} to Excel`),30);
+  S.busy=false; if(ids.length && !bad) setTimeout(()=>toast(`Saved ${ids.length} ${ids.length===1?"chapter":"chapters"}${S.data.mode==="excel"?" to Excel":""}`),30);
   S.error = bad?`${bad} ${bad===1?"chapter":"chapters"} could not be saved. Check your connection and press Save again.`:"";
   render();
 }
