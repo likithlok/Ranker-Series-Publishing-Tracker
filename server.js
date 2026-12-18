@@ -11,8 +11,45 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 3000;
 const FLOW_GET_URL = process.env.FLOW_GET_URL || "";
 const FLOW_SAVE_URL = process.env.FLOW_SAVE_URL || "";
-const TEAM_PASSWORD = process.env.TEAM_PASSWORD || "ranker";
-const SECRET = process.env.SESSION_SECRET || crypto.createHash("sha256").update("rs|" + TEAM_PASSWORD).digest("hex");
+// ---------- who can sign in, and what they may change ----------
+// Set these in Render > Environment. Leave a department's password empty to turn that login off.
+const TEAM_PASSWORD = process.env.TEAM_PASSWORD || "";                 // older setting: acts as the admin password
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || TEAM_PASSWORD || "ranker";
+const DEPT_PASSWORDS = {
+  Physics: process.env.PHYSICS_PASSWORD || "", Chemistry: process.env.CHEMISTRY_PASSWORD || "",
+  Biology: process.env.BIOLOGY_PASSWORD || "", Mathematics: process.env.MATHEMATICS_PASSWORD || "", DTP: process.env.DTP_PASSWORD || "" };
+// Optional personal logins: MEMBER_PASSWORDS = "Muralikrishna=pw1; Santoshi=pw2" (name exactly as in the owner list).
+// A member can change only the steps they own, in any subject.
+const MEMBERS = Object.fromEntries(String(process.env.MEMBER_PASSWORDS || "").split(/[;\n]/).map(x => x.trim()).filter(Boolean)
+  .map(x => { const i = x.lastIndexOf("="); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; }).filter(([n, pw]) => n && pw));
+const VIEW_PASSWORD = process.env.VIEW_PASSWORD || "";                 // optional password for view-only access
+const VIEW_KEY = process.env.VIEW_KEY || "";                           // secret part of the view-only link: https://<site>/?key=<VIEW_KEY>
+// Changing any password signs everyone out (the session key is built from them).
+const SECRET = process.env.SESSION_SECRET || crypto.createHash("sha256")
+  .update(["rs", ADMIN_PASSWORD, VIEW_PASSWORD, VIEW_KEY, ...Object.values(DEPT_PASSWORDS), ...Object.values(MEMBERS)].join("|")).digest("hex");
+const COL_CODE = { "T AI QC": "T1", "T SME Review": "T2", "T Correction": "T3", "T Final Setting": "T4", "O AI QC": "O1", "O SME Review": "O2", "O Correction": "O3",
+  "O PDF QC": "O4", "O CMS Corrections": "O5", "O Print Ready": "O6", "Cover Page": "F1", "Full Book QC": "F2", "Ready for Publishing": "F3" };
+const DTP_COLS = ["T Final Setting", "O Print Ready"];
+const CHAPTER_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting", "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O Print Ready"];
+function roleFor(password) {
+  if (!password) return null;
+  const eq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (eq(password, ADMIN_PASSWORD)) return "admin";
+  for (const [d, pw] of Object.entries(DEPT_PASSWORDS)) if (pw && eq(password, pw)) return "dept:" + d;
+  for (const [n, pw] of Object.entries(MEMBERS)) if (eq(password, pw)) return "member:" + n;
+  if (VIEW_PASSWORD && eq(password, VIEW_PASSWORD)) return "view";
+  return null;
+}
+function canEdit(role, id, col) {
+  if (role === "admin") return true;
+  if (role && role.startsWith("member:")) return ((PLAN.plan[id] || {})[COL_CODE[col]] || [])[1] === role.slice(7);
+  if (!role || !role.startsWith("dept:")) return false;
+  const dept = role.slice(5), m = PLAN.rows.find(r => r.ID === id);
+  if (!m || m.Subject === "All subjects") return false;
+  if (dept === "DTP") return DTP_COLS.includes(col);
+  return m.Subject === dept && CHAPTER_COLS.includes(col);
+}
+const roleLabel = r => r === "admin" ? "Admin" : r === "view" ? "View only" : r && r.startsWith("member:") ? r.slice(7) : r && r.startsWith("dept:") ? (r.slice(5) === "DTP" ? "DTP team" : r.slice(5) + " team") : "";
 const DATABASE_URL = process.env.DATABASE_URL || "";
 const EXCEL = !!(FLOW_GET_URL && FLOW_SAVE_URL);
 // Where dates are kept: "excel" (through the flows), "db" (Render Postgres, temporary) or "demo" (memory only).
@@ -64,6 +101,7 @@ async function db() {
   const { Pool } = require("pg");
   pool = new Pool({ connectionString: DATABASE_URL, ssl: /render\.com|sslmode=require/.test(DATABASE_URL) ? { rejectUnauthorized: false } : false, max: 3 });
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_rows (id TEXT PRIMARY KEY, data JSONB NOT NULL)");
+  await pool.query("CREATE TABLE IF NOT EXISTS tracker_log (id SERIAL PRIMARY KEY, data JSONB NOT NULL)");
   for (const r of PLAN.rows) await pool.query("INSERT INTO tracker_rows (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [r.ID, blankRow(r.ID)]);
   return pool;
 }
@@ -85,18 +123,60 @@ async function callFlow(url, body) {
   try { return JSON.parse(text); } catch { return text; }
 }
 
+// ---------- activity log ----------
+const META = Object.fromEntries(PLAN.rows.map(r => [r.ID, r]));
+const STEP_LABEL = {
+  "T AI QC": "Theory · AI QC", "T SME Review": "Theory · SME Review", "T Correction": "Theory · Correction", "T Final Setting": "Theory · Final Setting",
+  "O AI QC": "Objective · AI QC", "O SME Review": "Objective · SME Review", "O Correction": "Objective · Correction", "O PDF QC": "Objective · PDF QC",
+  "O CMS Corrections": "Objective · CMS Corrections", "O Print Ready": "Objective · Print Ready",
+  "Cover Page": "Add Cover Page", "Full Book QC": "Full Book QC", "Ready for Publishing": "Ready for Publishing" };
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const nice = iso => iso ? `${+iso.slice(8, 10)} ${MON[+iso.slice(5, 7) - 1]}` : "";
+function describe(before, after) {
+  const out = [];
+  for (const c of DATE_COLS) {
+    const a = before[c] || "", b = after[c] || "";
+    if (a === b) continue;
+    out.push(!a ? `${STEP_LABEL[c]} done ${nice(b)}` : !b ? `${STEP_LABEL[c]} date cleared (was ${nice(a)})` : `${STEP_LABEL[c]}: ${nice(a)} → ${nice(b)}`);
+  }
+  if ((before.hold || "") !== (after.hold || "")) out.push(after.hold ? `Current status: ${STEP_LABEL[after.hold]}` : "Current status cleared");
+  return out.join("; ");
+}
+let demoLog = [], logCache = [];
+function normLog(list) {
+  return (list || []).filter(r => r && (r.Changes || r.changes)).map(r => ({
+    when: String(r.When || r.when || ""), by: r.By || r.by || "", id: r.ID || r.id || "",
+    exam: r.Exam || r.exam || "", module: String(r.Module || r.module || ""), subject: r.Subject || r.subject || "",
+    chapter: r.Chapter || r.chapter || "", changes: r.Changes || r.changes || "" }))
+    .sort((a, b) => b.when.localeCompare(a.when)).slice(0, 2000);
+}
+const asList = v => typeof v === "string" ? (() => { try { return JSON.parse(v); } catch { return []; } })() : (v || []);
+
 async function getRows(force) {
   if (DEMO) return normalise(demoRows);
   if (MODE === "db") return normalise(await dbRows());
   if (!force && cache && Date.now() - cacheAt < 15000) return cache;
   const out = await callFlow(FLOW_GET_URL, { action: "get" });
-  const list = Array.isArray(out) ? out : (out && (out.value || out.body || out.rows)) || [];
+  const list = Array.isArray(out) ? out : asList(out && (out.rows || out.value || out.body));
+  if (out && !Array.isArray(out) && out.log !== undefined) logCache = normLog(asList(out.log));
   cache = normalise(list); cacheAt = Date.now();
   return cache;
 }
+async function getLog() {
+  if (DEMO) return demoLog;
+  if (MODE === "db") {
+    const { rows } = await (await db()).query("SELECT data FROM tracker_log ORDER BY id DESC LIMIT 2000");
+    return normLog(rows.map(r => r.data));
+  }
+  await getRows(Date.now() - cacheAt > 15000);
+  return logCache;
+}
 
-async function saveRow(p) {
+async function saveRow(p, role) {
   if (!IDS.has(p.ID)) throw new Error("Unknown row");
+  if (role === "view") throw Object.assign(new Error("This is a view-only login, so changes can't be saved."), { code: 403 });
+  for (const c of (Array.isArray(p.changed) ? p.changed : DATE_COLS))
+    if (!canEdit(role, p.ID, c)) throw Object.assign(new Error(`Your login (${roleLabel(role)}) can't change ${c} for this chapter.`), { code: 403 });
   // Start from the latest copy of the row in Excel and apply only what this person changed,
   // so two people working on the same chapter don't overwrite each other.
   const latest = (await getRows(Date.now() - cacheAt > 5000)).find(r => r.ID === p.ID) || {};
@@ -108,30 +188,53 @@ async function saveRow(p) {
     body[c] = toSerial(v);
   }
   const hold = p.holdChanged === false ? (latest.hold || "") : (p.hold || "");
+  if (p.holdChanged !== false && hold !== (latest.hold || "")) {
+    const ok = role === "admin" || ((!hold || canEdit(role, p.ID, hold)) && (!latest.hold || canEdit(role, p.ID, latest.hold)));
+    if (!ok) throw Object.assign(new Error(`Your login (${roleLabel(role)}) can't change this chapter's current status.`), { code: 403 });
+  }
   if (hold && !DATE_COLS.includes(hold)) throw new Error("Bad current status");
   body["Current status"] = hold;
-  body["Updated by"] = String(p.by || "").slice(0, 60);
+  body["Updated by"] = role && role.startsWith("member:") ? role.slice(7) : String(p.by || "").slice(0, 60);
   body["Updated at"] = nowIST();
+  const after = { hold }; DATE_COLS.forEach(c => (after[c] = toIso(body[c])));
+  const changes = describe(latest, after);
+  if (!changes) return { ok: true, at: latest.at || body["Updated at"], unchanged: true };
+  const m = META[p.ID];
+  const entry = { When: body["Updated at"], By: body["Updated by"] || "Unknown", Exam: m.Exam, Module: String(m.Module), Subject: m.Subject, Chapter: m.Chapter, ID: p.ID, Changes: changes };
   if (DEMO) {
     const r = demoRows.find(x => x.ID === p.ID);
     Object.assign(r, body);
+    demoLog.unshift(normLog([entry])[0]); demoLog = demoLog.slice(0, 2000);
   } else if (MODE === "db") {
-    await (await db()).query("UPDATE tracker_rows SET data = $2 WHERE id = $1", [p.ID, body]);
+    const d = await db();
+    await d.query("UPDATE tracker_rows SET data = $2 WHERE id = $1", [p.ID, body]);
+    await d.query("INSERT INTO tracker_log (data) VALUES ($1)", [entry]);
   } else {
-    await callFlow(FLOW_SAVE_URL, body);
+    // The Save flow updates the row and adds one line to the Activity log table (tblLog).
+    await callFlow(FLOW_SAVE_URL, { ...body, Exam: entry.Exam, Module: entry.Module, Subject: entry.Subject, Chapter: entry.Chapter, Changes: changes });
     cache = null;
   }
-  return { ok: true, at: body["Updated at"] };
+  return { ok: true, at: body["Updated at"], changes };
 }
 
 // ---------- auth ----------
 const sign = v => crypto.createHmac("sha256", SECRET).update(v).digest("hex");
+// The sign-in cookie holds the time, the role and a signature, so the role can't be changed in the browser.
 function authed(req) {
   const m = (req.headers.cookie || "").match(/(?:^|;\s*)rs=([^;]+)/);
-  if (!m) return false;
-  const [t, s] = decodeURIComponent(m[1]).split(".");
-  return s && s === sign(t) && Date.now() - Number(t) < 30 * 86400000;
+  if (!m) return null;
+  const [t, role, s] = decodeURIComponent(m[1]).split("~");
+  if (!t || !role || s !== sign(t + "~" + role) || Date.now() - Number(t) > 30 * 86400000) return null;
+  return role;
 }
+function cookieFor(req, role) {
+  const t = String(Date.now()), secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+  return `rs=${encodeURIComponent(t + "~" + role + "~" + sign(t + "~" + role))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}`;
+}
+const attempts = new Map();   // brake on password guessing: 20 wrong passwords per 10 minutes per address
+const ipOf = req => (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+function tooMany(req) { const now = Date.now(); const a = (attempts.get(ipOf(req)) || []).filter(x => now - x < 600000); attempts.set(ipOf(req), a); return a.length >= 20; }
+function failed(req) { const a = attempts.get(ipOf(req)) || []; a.push(Date.now()); attempts.set(ipOf(req), a); }
 
 // ---------- http ----------
 function send(res, code, obj, headers = {}) {
@@ -150,21 +253,29 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   try {
     if (url.pathname === "/api/login" && req.method === "POST") {
+      if (tooMany(req)) return send(res, 429, { error: "Too many tries. Wait 10 minutes and try again." });
       const b = await readBody(req);
-      if (b.password !== TEAM_PASSWORD) return send(res, 401, { error: "Wrong password" });
-      const t = String(Date.now());
-      const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
-      return send(res, 200, { ok: true }, { "Set-Cookie": `rs=${t}.${sign(t)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}` });
+      const role = roleFor(String(b.password || ""));
+      if (!role) { failed(req); return send(res, 401, { error: "Wrong password" }); }
+      return send(res, 200, { ok: true, role }, { "Set-Cookie": cookieFor(req, role) });
+    }
+    if (url.pathname === "/api/logout" && req.method === "POST") {
+      return send(res, 200, { ok: true }, { "Set-Cookie": "rs=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" });
     }
     if (url.pathname.startsWith("/api/")) {
-      if (!authed(req)) return send(res, 401, { error: "Sign in" });
+      const role = authed(req);
+      if (!role) return send(res, 401, { error: "Sign in" });
       if (url.pathname === "/api/data" && req.method === "GET") {
         const rows = await getRows(url.searchParams.get("fresh") === "1");
-        return send(res, 200, { demo: DEMO, mode: MODE, canSync: EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: PLAN.plan, signoff: PLAN.signoff || {}, today: nowIST().slice(0, 10) });
+        return send(res, 200, { demo: DEMO, mode: MODE, role, roleLabel: roleLabel(role), canSync: role === "admin" && EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: PLAN.plan, signoff: PLAN.signoff || {}, today: nowIST().slice(0, 10) });
       }
       if (url.pathname === "/api/save" && req.method === "POST") {
-        return send(res, 200, await saveRow(await readBody(req)));
+        try { return send(res, 200, await saveRow(await readBody(req), role)); }
+        catch (e) { if (e.code === 403) return send(res, 403, { error: e.message }); throw e; }
       }
+    if (url.pathname === "/api/log" && req.method === "GET") {
+      return send(res, 200, { log: await getLog() });
+    }
     if (url.pathname === "/api/export.csv" && req.method === "GET") {
       const rows = Object.fromEntries((await getRows(true)).map(r => [r.ID, r]));
       const head = ["Exam", "Module", "Subject", "Chapter", ...DATE_COLS, "ID", "Current status", "Updated by", "Updated at"];
@@ -176,12 +287,15 @@ http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/sync-to-excel" && req.method === "POST") {
       // One-time copy of the temporary database into Excel, once the flows are set up.
+      if (role !== "admin") return send(res, 403, { error: "Only the admin login can do this." });
       if (!EXCEL || !DATABASE_URL) return send(res, 400, { error: "Needs both the flow addresses and DATABASE_URL set in Render" });
       let n = 0;
       for (const r of await dbRows()) {
         const row = { ...r, "Current status": r["Current status"] || r["On hold at"] || "" }; delete row["On hold at"];
         if (!DATE_COLS.some(c => row[c]) && !row["Current status"]) continue;
-        await callFlow(FLOW_SAVE_URL, row); n++;
+        const m = META[row.ID]; if (!m) continue;
+        await callFlow(FLOW_SAVE_URL, { ...row, "Updated at": row["Updated at"] || nowIST(), Exam: m.Exam, Module: String(m.Module), Subject: m.Subject, Chapter: m.Chapter,
+          Changes: "Copied from the temporary database" + (row["Updated by"] ? ` (last saved by ${row["Updated by"]})` : "") }); n++;
       }
       cache = null;
       return send(res, 200, { ok: true, copied: n });
@@ -189,6 +303,13 @@ http.createServer(async (req, res) => {
       return send(res, 404, { error: "Not found" });
     }
     if (url.pathname === "/healthz") return send(res, 200, { ok: true, demo: DEMO });
+    // View-only link for external stakeholders: https://<site>/?key=<VIEW_KEY>
+    if (VIEW_KEY && url.searchParams.has("key")) {
+      const k = url.searchParams.get("key") || "";
+      if (k.length === VIEW_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(VIEW_KEY))) {
+        res.writeHead(302, { Location: "/", "Set-Cookie": cookieFor(req, "view"), "Cache-Control": "no-store" }); return res.end();
+      }
+    }
     let f = url.pathname === "/" ? "/index.html" : url.pathname;
     f = path.join(__dirname, "public", path.normalize(f).replace(/^(\.\.[/\\])+/, ""));
     if (!f.startsWith(path.join(__dirname, "public")) || !fs.existsSync(f)) f = path.join(__dirname, "public", "index.html");

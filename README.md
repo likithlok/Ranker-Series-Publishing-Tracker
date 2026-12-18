@@ -1,21 +1,27 @@
 # Ranker Series Publishing Tracker (website)
 
-A small website that reads and writes `tblUpdate` in the SharePoint Excel file through two Power Automate flows.
+A small website that reads and writes `tblUpdate` (and the activity log `tblLog`) in the SharePoint Excel file through two Power Automate flows.
 
-- `server.js` – the web server (Node 18+, no packages needed)
+- `server.js` – the web server (Node 18+)
 - `public/index.html` – the page
-- `plan.json` – owners and planned dates for every step (taken from the workbook's Setup tab)
+- `plan.json` – owners and planned dates for every step (from the workbook's Setup tab)
 
 ## Settings on Render (Environment)
 
-| Key | Value |
+| Key | What it is |
 |---|---|
-| `FLOW_GET_URL` | HTTP address of the "Ranker Tracker – Get" flow |
-| `FLOW_SAVE_URL` | HTTP address of the "Ranker Tracker – Save" flow |
-| `TEAM_PASSWORD` | The password your team types to open the site |
+| `ADMIN_PASSWORD` | Admin login: can change everything, including the Full book steps |
+| `PHYSICS_PASSWORD`, `CHEMISTRY_PASSWORD`, `BIOLOGY_PASSWORD`, `MATHEMATICS_PASSWORD` | Department logins: can change only that subject's 10 chapter steps |
+| `DTP_PASSWORD` | DTP team login: can change only Final Setting and Print Ready, all subjects |
+| `MEMBER_PASSWORDS` | Optional personal logins, e.g. `Muralikrishna=pw1; Santoshi=pw2`. Each person can change only the steps they own |
+| `VIEW_KEY` | Secret part of the view-only link: `https://<your-site>/?key=<VIEW_KEY>` |
+| `VIEW_PASSWORD` | Optional password for view-only access |
+| `FLOW_GET_URL`, `FLOW_SAVE_URL` | HTTP addresses of the two Power Automate flows |
+| `DATABASE_URL` | Temporary Render database, used until the flows are connected |
 
-Without the two flow addresses the site runs in demo mode (nothing is saved).
+`TEAM_PASSWORD` (older setting) still works as the admin password if `ADMIN_PASSWORD` is not set.
+Changing any password signs everyone out. A login with an empty password is turned off.
 
 Render: New → Web Service → this repo → Runtime Node → Build command `npm install` → Start command `node server.js`.
 
-If the sign-off dates or owners change in the workbook, `plan.json` must be regenerated.
+If the CRC dates or owners change in the workbook, `plan.json` must be regenerated.
