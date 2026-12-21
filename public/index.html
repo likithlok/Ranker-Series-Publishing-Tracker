@@ -143,6 +143,7 @@ table.owners td,table.owners th{font-size:12.5px;padding:7px 10px}
 @media (max-width:1000px){.deptgrid{grid-template-columns:1fr}}
 
 /* module level matrix */
+h3.subjrow{font:700 13px Inter,sans-serif;color:var(--sub);margin:14px 0 8px;text-transform:uppercase;letter-spacing:.05em}
 .mxwrap{overflow:auto;margin:18px 0 6px;border:1px solid var(--line);border-radius:12px;background:#fff}
 table.mxt{border:0;border-radius:0;min-width:900px}
 .mxt th,.mxt td{border-right:1px solid #eceef3;text-align:center;padding:9px 8px;font-size:13px}
@@ -158,9 +159,9 @@ table.mxt{border:0;border-radius:0;min-width:900px}
 .mxt td.na{background:#fafbfd}
 
 /* finished late */
-.grid td.s-dlate{background:#fdf0d5} .grid td.s-dlate .pl{color:#9a6207}
-.step.s-dlate{background:#fdf0d5;border-color:#f1d9a6} .step.s-dlate .pl{color:#9a6207}
-.mxt td.donelate{background:#fdf0d5;color:#9a6207}
+.grid td.s-dlate .pl{color:var(--late);font-weight:600}
+.step.s-dlate .pl{color:var(--late);font-weight:600}
+.mxt td.mx em.lt{display:block;font-style:normal;font-size:10.5px;font-weight:600;color:var(--late);margin-top:2px}
 .mxt td.nextlate{box-shadow:inset 4px 0 0 var(--late)}
 .mxt td.mx small{display:block;font-size:10.5px;font-weight:500;opacity:.8;margin-top:2px}
 
@@ -339,8 +340,8 @@ function trackCurrent(id,track){
 }
 function curCodes(id){
   const m=S.metaById[id], out=new Set(); if(!m) return out;
-  if(m.Subject==="All subjects"){
-    const ch=chaptersOf(m.Exam,m.Module);
+  if(m.Book){
+    const ch=chaptersOf(m.Exam,m.Module,m.Subject);
     if(!dn(id,"Book ID & QR") && ch.some(r=>STEPS.some(x=>x.track==="Objective"&&valueOf(r.ID,x.col)))) out.add("BQ");
     if(ch.every(r=>CHAP_STEPS.every(x=>dn(r.ID,x.col)))){ const f=FINAL_STEPS.find(x=>!x.early&&!dn(id,x.col)); if(f) out.add(f.code); }
     return out;
@@ -350,7 +351,7 @@ function curCodes(id){
 }
 function nowText(id){
   const m=S.metaById[id]; if(!m) return "";
-  if(m.Subject==="All subjects"){ const c=[...curCodes(id)].map(k=>BY[k].name); return c.length?"Now: "+c.join(" · "):""; }
+  if(m.Book){ const c=[...curCodes(id)].map(k=>BY[k].name); return c.length?"Now: "+c.join(" · "):""; }
   const parts=["Theory","Objective"].map(t=>{ const steps=STEPS.filter(x=>x.track===t&&!isNP(id,x.code));
     if(steps.every(x=>valueOf(id,x.col))) return `${t}: done`;
     const c=trackCurrent(id,t); return c?`${t}: ${c.name}`:`${t}: not started`; });
@@ -361,7 +362,7 @@ function canEditC(id,col){
   const r=S.role; if(isNP(id,COL2CODE[col])) return false; if(r==="admin") return true; if(!r||r==="view") return false;
   const m=S.metaById[id]; if(!m) return false;
   if(r.startsWith("member:")){ const code=STEPS.find(x=>x.col===col)?.code; return S.plan[id]?.[code]?.[1]===r.slice(7); }
-  if(m.Subject==="All subjects") return false;
+  if(m.Book) return false;
   const d=r.slice(5); if(d==="DTP") return DTP_COLS.includes(col);
   return m.Subject===d && CHAP_STEPS.some(x=>x.col===col);
 }
@@ -383,20 +384,23 @@ function stepState(id,code){
 }
 function prevDone(id,code){
   const s=BY[code]; if(s.early) return true;
-  if(code==="OQ"){ const m=S.metaById[id]; const fb=m&&fullRow(m.Exam,m.Module); if(fb && !dn(fb.ID,"Book ID & QR")) return false; }
+  if(code==="OQ"){ const m=S.metaById[id]; const fb=m&&bookRow(m.Exam,m.Module,m.Subject); if(fb && !dn(fb.ID,"Book ID & QR")) return false; }
   const list=s.track==="Final book"?FINAL_STEPS.filter(x=>!x.early):STEPS.filter(x=>x.track===s.track);
   const i=list.indexOf(s); if(i<=0){
     if(s.track!=="Final book") return true;
     // first full-book step waits for every chapter in the book
-    const m=S.meta.find(r=>r.ID===id); return chaptersOf(m.Exam,m.Module).every(r=>CHAP_STEPS.every(cs=>dn(r.ID,cs.col)));
+    const m=S.meta.find(r=>r.ID===id); return chaptersOf(m.Exam,m.Module,m.Subject).every(r=>CHAP_STEPS.every(cs=>dn(r.ID,cs.col)));
   }
   for(let j=i-1;j>=0;j--){ if(isNP(id,list[j].code)) continue; return !!valueOf(id,list[j].col); } return true;
 }
-const chaptersOf=(exam,mod,subj)=>S.meta.filter(r=>r.Exam===exam&&r.Module===mod&&r.Subject!=="All subjects"&&(!subj||r.Subject===subj));
-const fullRow=(exam,mod)=>S.meta.find(r=>r.Exam===exam&&r.Module===mod&&r.Subject==="All subjects");
+const chaptersOf=(exam,mod,subj)=>S.meta.filter(r=>r.Exam===exam&&r.Module===mod&&!r.Book&&(!subj||r.Subject===subj));
+// Each subject of each module is its own book (36 books); a book row holds that book's own steps.
+const bookRow=(exam,mod,subj)=>S.meta.find(r=>r.Book&&r.Exam===exam&&r.Module===mod&&r.Subject===subj);
+const booksOf=(exam,mod,subj)=>S.meta.filter(r=>r.Book&&r.Exam===exam&&(mod==null||r.Module===mod)&&(!subj||r.Subject===subj));
+const BOOK_ORDER={NEET:["Biology","Physics","Chemistry"],JEE:["Physics","Chemistry","Mathematics"]};
 
-function bookSummary(exam,mod){
-  const ch=chaptersOf(exam,mod), fb=fullRow(exam,mod);
+function bookSummary(exam,mod,subj){
+  const ch=chaptersOf(exam,mod,subj), fb=bookRow(exam,mod,subj);
   let total=0,done=0,late=0,hold=0;
   const cells=[...ch.flatMap(r=>CHAP_STEPS.map(s=>[r.ID,s.code])), ...FINAL_STEPS.map(s=>[fb.ID,s.code])];
   for(const [id,c] of cells){ const st=stepState(id,c); if(st==="np") continue; total++; if(st==="done")done++; if(isLate(id,c))late++; if(st==="hold")hold++; }
@@ -454,40 +458,38 @@ function grade(f){ for(const [min,c] of GRADES) if(f>=min) return c; return "#e7
 function gradeText(f){ return f>=1||(f>=0.67)?"#fff":f>0?"#3a2a05":"var(--idle)"; }
 function gradeLegend(){ return [...GRADES].reverse().map(([,c,l])=>`<span><b style="background:${c}"></b>${l}</span>`).join("")+`<span><b></b>Not started</span>`; }
 
-function pipeline(exam,m){
-  const ch=chaptersOf(exam,m), fb=fullRow(exam,m);
+function pipeline(exam,m,subj){
+  const ch=chaptersOf(exam,m,subj), fb=bookRow(exam,m,subj);
   const line=(lab,steps,rows)=>`<div class="ln"><em>${lab}</em>${steps.map(st=>{
       const pr=rows.filter(r=>!isNP(r.ID,st.code)), n=pr.length, d=pr.filter(r=>valueOf(r.ID,st.col)).length, f=n?d/n:0;
       if(!n) return `<span class="sg np" title="${st.track} · ${st.name}: not planned"></span>`;
       const late=rows.some(r=>isLate(r.ID,st.code)), hold=rows.some(r=>stepState(r.ID,st.code)==="hold");
       return `<span class="sg ${late?"late":hold?"hold":""}" title="${st.track} · ${st.name}: ${d} of ${n} done${late?" · overdue":""}"><i style="width:${f*100}%;background:${grade(f)}"></i></span>`;}).join("")}</div>`;
-  return `<div class="pipe">${line("Theory",STEPS.filter(s=>s.track==="Theory"),ch)}${line("Objective",STEPS.filter(s=>s.track==="Objective"),ch)}${line("Final book",FINAL_STEPS,[fb])}</div>`;
+  return `<div class="pipe">${line("Theory",STEPS.filter(s=>s.track==="Theory"),ch)}${line("Objective",STEPS.filter(s=>s.track==="Objective"),ch)}${line("Book",FINAL_STEPS,[fb])}</div>`;
 }
 function viewProgress(){
   let tot=0,dn_=0,late=0,soon=0,pub=0;
-  for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]){
-    const ch=chaptersOf(exam,m), fb=fullRow(exam,m);
-    const cells=[...ch.flatMap(r=>CHAP_STEPS.map(s=>[r.ID,s.code])), ...FINAL_STEPS.map(s=>[fb.ID,s.code])];
-    for(const [id,c] of cells){ const st=stepState(id,c); if(st==="np") continue; tot++; if(st==="done")dn_++; else if(isLate(id,c))late++; else if(st==="soon")soon++; }
-    if(valueOf(fb.ID,"Ready for Publishing")) pub++;
-  }
+  const allBooks=S.meta.filter(r=>r.Book);
+  const cells=[...S.meta.filter(r=>!r.Book).flatMap(r=>CHAP_STEPS.map(s=>[r.ID,s.code])), ...allBooks.flatMap(b=>FINAL_STEPS.map(s=>[b.ID,s.code]))];
+  for(const [id,c] of cells){ const st=stepState(id,c); if(st==="np") continue; tot++; if(st==="done")dn_++; else if(isLate(id,c))late++; else if(st==="soon")soon++; }
+  for(const b of allBooks) if(valueOf(b.ID,"Ready for Publishing")) pub++;
   return `<div class="overall">
     <div class="kpi"><b>${Math.round(dn_*100/tot)}%</b><span>All steps done (${dn_} of ${tot})</span></div>
     <div class="kpi"><b style="color:var(--late)">${late}</b><span>Steps overdue</span></div>
     <div class="kpi"><b style="color:var(--soon)">${soon}</b><span>Due in next 2 days</span></div>
-    <div class="kpi"><b style="color:var(--done)">${pub} / 12</b><span>Books ready for publishing</span></div></div>
+    <div class="kpi"><b style="color:var(--done)">${pub} / ${allBooks.length}</b><span>Books ready for publishing</span></div></div>
   <div class="legend"><span class="lt">Chapters finished:</span>${gradeLegend()}<span class="lt">Outline:</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--late)"></b>Overdue</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--hold)"></b>In progress</span></div>`+
-  ["NEET","JEE"].map(exam=>`<section class="examrow"><h2>${exam}</h2><div class="books">${
+  ["NEET","JEE"].map(exam=>`<section class="examrow"><h2>${exam} · ${BOOK_ORDER[exam].length*6} books</h2>${BOOK_ORDER[exam].map(sb=>`<h3 class="subjrow">${sb}</h3><div class="books">${
     [1,2,3,4,5,6].map(m=>{
-      const b=bookSummary(exam,m);
-      return `<button class="book" data-book="${exam}|${m}">
+      const b=bookSummary(exam,m,sb);
+      return `<button class="book" data-book="${exam}|${m}|${sb}">
         <div class="t"><b>Module ${m}</b><span class="pct" style="color:${b.pct?grade(b.pct/100):"var(--idle)"}">${b.pct}%</span></div>
         <div class="mbar"><i style="width:${b.pct}%;background:${grade(b.pct/100)}"></i></div>
-        ${pipeline(exam,m)}
+        ${pipeline(exam,m,sb)}
         <div class="foot"><span class="muted">CRC <b>${fmt(b.signoff)}</b></span>
         ${b.late?`<span class="pill p-late">${b.late} overdue</span>`:b.hold?`<span class="pill p-hold">${b.hold} in progress</span>`:b.published?`<span class="pill p-done">Done</span>`:`<span class="pill p-done">On track</span>`}</div>
-      </button>`;}).join("")}</div></section>`).join("") +
-    `<p class="muted" style="font-size:12px">Updated from Excel at ${S.loadedAt.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Hover a bar to see the step; click a module to enter its dates.</p>`;
+      </button>`;}).join("")}</div>`).join("")}</section>`).join("") +
+    `<p class="muted" style="font-size:12px">Updated from Excel at ${S.loadedAt.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Each subject of each module is one book. Hover a bar to see the step; click a book to enter its dates.</p>`;
 }
 
 /* ---------- Module level ---------- */
@@ -500,7 +502,7 @@ function trackNow(exam,m,track,subj){
   return {txt:`<b>${s.name}</b>\n${d} of ${n} done`};
 }
 function moduleStage(exam,m,subj){
-  const ch=chaptersOf(exam,m,subj), fb=fullRow(exam,m), all=chaptersOf(exam,m);
+  const ch=chaptersOf(exam,m,subj), fb=bookRow(exam,m,subj), all=ch;
   const th=trackNow(exam,m,"Theory",subj), ob=trackNow(exam,m,"Objective",subj);
   const allCh=ch.every(r=>CHAP_STEPS.every(s=>dn(r.ID,s.col)));
   const bookReady=all.every(r=>CHAP_STEPS.every(s=>dn(r.ID,s.col)));
@@ -520,12 +522,17 @@ function filterBar(){
     <div><span class="lbl">Subject</span><span class="seg">${subs.map(x=>`<button data-lsubj="${x}" class="${S.lvlSubj===x?"on":""}">${x==="All"?"All subjects":x}</button>`).join("")}</span></div></div>`;
 }
 /* Module level matrix: for each subject, the step Theory, Objective and the Book are at now */
+// Fixed colours by step: red (first step) through to green (last steps)
+const STEP_COLOURS={
+  T1:["#fde2e1","#b42318"], T2:["#fde9d4","#b45309"], T3:["#fdf3c4","#8a6d00"], T4:["#d9f2e3","#1f7a4d"],
+  O1:["#fde2e1","#b42318"], O2:["#fde9d4","#b45309"], O3:["#fdf3c4","#8a6d00"], O4:["#e8f5d0","#4d7c0f"],
+  O5:["#d9f2e3","#1f7a4d"], OQ:["#d9f2e3","#1f7a4d"], O6:["#d9f2e3","#1f7a4d"] };
 function trackCell(exam,m,subj,track){
   const ch=chaptersOf(exam,m,subj); if(!ch.length) return {cls:"na",txt:""};
   const steps=STEPS.filter(x=>x.track===track);
   const lateDone=(x)=>ch.some(r=>daysLate(r.ID,x.code)>0);
-  if(ch.every(r=>steps.every(x=>dn(r.ID,x.col)))){ const lt=steps.some(lateDone);
-    return {cls:lt?"donelate":"done",txt:"Done ✓",sub:lt?"some steps finished late":"",tip:`${track}: all ${ch.length} chapters done${lt?" (some steps after the planned date)":""}`}; }
+  if(ch.every(r=>steps.every(x=>dn(r.ID,x.col)))){ const lt=steps.some(lateDone), last=[...steps].reverse().find(x=>ch.some(r=>!isNP(r.ID,x.code)))||steps[steps.length-1];
+    return {cls:"done",col:STEP_COLOURS[last.code],txt:last.name+" ✓",warn:lt?"Some steps finished late":"",tip:`${track}: every step finished for all ${ch.length} chapters${lt?" (some after the planned date)":""}`}; }
   // the last step that EVERY chapter has finished
   let k=-1; for(let i=0;i<steps.length;i++){ if(ch.every(r=>dn(r.ID,steps[i].col))) k=i; else break; }
   // the furthest step that SOME chapters have finished beyond it
@@ -533,44 +540,47 @@ function trackCell(exam,m,subj,track){
   const tip=ch.map(r=>{ const ld=[...steps].reverse().find(x=>valueOf(r.ID,x.col)); return `${r.Chapter}: ${ld?ld.name+" done":"not started"}`; }).join("\n");
   const behind=k+1<steps.length&&ch.some(r=>isLate(r.ID,steps[k+1].code));   // the next step is overdue somewhere
   const sub=fur?`${fur.st.name} ${fur.d}/${ch.length}`:"";
-  if(k<0) return {cls:behind?"late":"idle",txt:"–",sub,tip:`Nothing finished by every chapter yet${behind?" · overdue":""}\n`+tip};
-  const st=steps[k], lt=lateDone(st);
-  return {cls:(lt?"donelate":"done")+(behind?" nextlate":""),txt:st.name+" ✓",sub,tip:`${st.name} finished by all ${ch.length} chapters${lt?" (some after the planned date)":""}${behind?` · ${steps[k+1].name} is overdue`:""}\n`+tip};
+  if(k<0) return {cls:"idle"+(behind?" nextlate":""),txt:"–",sub,tip:`Nothing finished by every chapter yet${behind?" · overdue":""}\n`+tip};
+  const st=steps[k], lt=steps.slice(0,k+1).some(lateDone);
+  return {cls:"done"+(behind?" nextlate":""),col:STEP_COLOURS[st.code],txt:st.name+" ✓",warn:lt?"Some steps finished late":"",sub,tip:`${st.name} finished by all ${ch.length} chapters${lt?" (some after the planned date)":""}${behind?` · ${steps[k+1].name} is overdue`:""}\n`+tip};
 }
 function bookCell(exam,m,subj){
   const ch=chaptersOf(exam,m,subj); if(!ch.length) return {cls:"na",txt:""};
-  const fb=fullRow(exam,m);
-  if(valueOf(fb.ID,"Ready for Publishing")) return {cls:daysLate(fb.ID,"F3")>0?"donelate":"done",txt:"Published ✓",tip:daysLate(fb.ID,"F3")>0?`Published ${daysLate(fb.ID,"F3")} days after the CRC date`:"Published on time"};
+  const fb=bookRow(exam,m,subj);
+  if(valueOf(fb.ID,"Ready for Publishing")){ const lt=FINAL_STEPS.some(x=>daysLate(fb.ID,x.code)>0);
+    return {cls:"done",txt:"Ready for Publishing ✓",warn:lt?"Some steps finished late":"",tip:daysLate(fb.ID,"F3")>0?`Finished ${daysLate(fb.ID,"F3")} days after the CRC date`:"Finished on time"}; }
   if(!ch.every(r=>CHAP_STEPS.every(x=>dn(r.ID,x.col)))) return {cls:"idle",txt:"–",tip:`${subj} chapters not finished yet`};
-  if(!chaptersOf(exam,m).every(r=>CHAP_STEPS.every(x=>dn(r.ID,x.col)))) return {cls:"wait",txt:"Waiting for other subjects"};
-  const f=FINAL_STEPS.find(x=>!dn(fb.ID,x.col)); if(!f) return {cls:"done",txt:"Published ✓"};
+  const f=FINAL_STEPS.find(x=>!dn(fb.ID,x.col)); if(!f) return {cls:"done",txt:"Ready for Publishing ✓"};
   return {cls:isLate(fb.ID,f.code)?"late":"now",txt:f.name};
 }
 function stageMatrix(only){
   return ["NEET","JEE"].filter(e=>S.lvlExam==="All"||S.lvlExam===e).map(exam=>{
     const order=exam==="NEET"?["Biology","Physics","Chemistry"]:["Physics","Chemistry","Mathematics"];
     const subs=order.filter(x=>!only||x===only); if(!subs.length) return "";
-    const td=(c,exam,m,sb)=>`<td class="mx ${c.cls}" data-book="${exam}|${m}|${sb}" title="${esc(c.tip||"")}">${esc(c.txt)}${c.sub?`<small>${esc(c.sub)}</small>`:""}</td>`;
+    const td=(c,exam,m,sb)=>`<td class="mx ${c.cls}" ${c.col?`style="background:${c.col[0]};color:${c.col[1]}"`:""} data-book="${exam}|${m}|${sb}" title="${esc(c.tip||"")}">${esc(c.txt)}${c.sub?`<small>${esc(c.sub)}</small>`:""}${c.warn?`<em class="lt">${esc(c.warn)}</em>`:""}</td>`;
     return `<div class="mxwrap"><table class="mxt"><thead>
       <tr class="sub1"><th></th>${subs.map(sb=>`<th colspan="3">${sb}</th>`).join("")}</tr>
       <tr class="sub2"><th class="ex">${exam}</th>${subs.map(()=>`<th>Theory</th><th>Objective</th><th>Book</th>`).join("")}</tr></thead><tbody>
       ${[1,2,3,4,5,6].map(m=>`<tr><td class="mod">Module ${m}<span>CRC ${fmt(S.data.signoff[exam+"|"+m])}</span></td>${subs.map(sb=>td(trackCell(exam,m,sb,"Theory"),exam,m,sb)+td(trackCell(exam,m,sb,"Objective"),exam,m,sb)+td(bookCell(exam,m,sb),exam,m,sb)).join("")}</tr>`).join("")}
       </tbody></table></div>`; }).join("")+
     `<div class="legend" style="margin:8px 0 6px"><span>Each cell shows the last step finished by every chapter; the small line shows a later step some chapters have finished.</span></div>
-    <div class="legend" style="margin:0 0 6px"><span><b style="background:var(--done-soft)"></b>Finished on or before the planned date</span><span><b style="background:#fdf0d5"></b>Finished after the planned date</span><span><b style="box-shadow:inset 3px 0 0 var(--late)"></b>Red edge: the next step is overdue</span><span><b style="background:var(--late-soft)"></b>Nothing finished yet and overdue</span><span>– nothing finished yet</span><span>Hover for each chapter; click to enter dates.</span></div>`;
+    <div class="legend" style="margin:0 0 6px"><span class="lt">Theory:</span><span><b style="background:#fde2e1"></b>AI QC</span><span><b style="background:#fde9d4"></b>SME Review</span><span><b style="background:#fdf3c4"></b>Correction</span><span><b style="background:#d9f2e3"></b>Final Setting</span>
+      <span class="lt" style="margin-left:10px">Objective:</span><span><b style="background:#fde2e1"></b>AI QC</span><span><b style="background:#fde9d4"></b>SME Review</span><span><b style="background:#fdf3c4"></b>Correction</span><span><b style="background:#e8f5d0"></b>PDF QC</span><span><b style="background:#d9f2e3"></b>CMS Corrections, QR Code Placement, Print Ready</span></div>
+    <div class="legend" style="margin:0 0 6px"><span style="color:var(--late);font-weight:600">Red note: some steps finished after the planned date</span><span><b style="box-shadow:inset 3px 0 0 var(--late)"></b>Red edge: the next step is overdue</span><span>– nothing finished yet</span><span>Hover for each chapter; click to enter dates.</span></div>`;
 }
 function viewLevel(){
   const subj=S.lvlSubj==="All"?null:S.lvlSubj;
+  const mods=[]; for(const exam of ["NEET","JEE"]) { if(S.lvlExam!=="All"&&S.lvlExam!==exam) continue; for(const m of [1,2,3,4,5,6]) if(!subj||chaptersOf(exam,m,subj).length) mods.push({exam,m}); }
   const list=[]; for(const exam of ["NEET","JEE"]) { if(S.lvlExam!=="All"&&S.lvlExam!==exam) continue;
-    for(const m of [1,2,3,4,5,6]){ if(subj && !chaptersOf(exam,m,subj).length) continue; list.push({exam,m,...moduleStage(exam,m,subj)}); } }
-  const names=subj?["Not started","In progress",`${subj} done`,"Ready for Publishing"]:STAGE_NAMES;
+    for(const m of [1,2,3,4,5,6]) for(const sb of BOOK_ORDER[exam]){ if(subj && sb!==subj) continue; list.push({exam,m,sb,...moduleStage(exam,m,sb)}); } }
+  const names=["Not started","Chapters in progress","Book steps in progress","Ready for Publishing"];
   const cnt=k=>list.filter(x=>x.stage===k).length;
   const heatCell=(f)=>f===null?`<td class="npc">Not planned</td>`:`<td style="background:${f>0?grade(f):"transparent"};color:${gradeText(f)}">${Math.round(f*100)}%</td>`;
-  const frac=(exam,m,st)=>{ if(st.track==="Final book"){ const id=fullRow(exam,m).ID; return isNP(id,st.code)?null:valueOf(id,st.col)?1:0; }
+  const frac=(exam,m,st)=>{ if(st.track==="Final book"){ const bs=booksOf(exam,m,subj).filter(b=>!isNP(b.ID,st.code)); return bs.length?bs.filter(b=>valueOf(b.ID,st.col)).length/bs.length:null; }
     const ch=chaptersOf(exam,m,subj).filter(r=>!isNP(r.ID,st.code)); if(!ch.length) return null; return ch.filter(r=>valueOf(r.ID,st.col)).length/ch.length; };
   const scope=`${S.lvlExam==="All"?"NEET and JEE":S.lvlExam}${subj?" · "+subj:""}`;
   return filterBar()+`<div class="stagekpis">
-    <div class="kpi"><b>${list.length}</b><span>Modules · ${scope}</span></div>
+    <div class="kpi"><b>${list.length}</b><span>Books · ${scope}</span></div>
     ${names.map((nm,i)=>`<div class="kpi"><b style="color:${["var(--idle)","#2563eb","var(--soon)","var(--done)"][i]}">${cnt(i)}</b><span>${nm}</span></div>`).join("")}</div>
   ${stageMatrix(subj)}
   <h2 class="sec">Chapters finished at each step${subj?` · ${subj}`:""}</h2>
@@ -578,7 +588,7 @@ function viewLevel(){
   <div class="heatwrap"><table class="heat"><thead>
     <tr class="grp"><th class="lab"></th><th colspan="${STEPS.filter(x=>x.track==="Theory").length}">Theory</th><th colspan="${STEPS.filter(x=>x.track==="Objective").length}">Objective</th><th colspan="${FINAL_STEPS.length}">Full book</th></tr>
     <tr><th class="lab">Module</th>${STEPS.map(st=>`<th>${st.name==="Correction"?"Correction Incorporation":st.name}</th>`).join("")}</tr></thead><tbody>
-    ${list.map(x=>`<tr><td class="lab"><b>${x.exam}</b> Module ${x.m}</td>${STEPS.map(st=>heatCell(frac(x.exam,x.m,st))).join("")}</tr>`).join("")}
+    ${mods.map(x=>`<tr><td class="lab"><b>${x.exam}</b> Module ${x.m}</td>${STEPS.map(st=>heatCell(frac(x.exam,x.m,st))).join("")}</tr>`).join("")}
   </tbody></table></div>
   <p class="muted" style="font-size:12px">${subj?"Full book steps are shared by all subjects of a module. ":""}Click a cell to enter its dates.</p>`;
 }
@@ -588,14 +598,14 @@ const DEPTS=[...ALL_SUBJECTS,"DTP"];
 const DTP_CODES=["T4","OQ","O6"];
 function deptCells(dept){
   const out=[];
-  for(const r of S.meta){ if(r.Subject==="All subjects") continue;
+  for(const r of S.meta){ if(r.Book) continue;
     if(dept==="DTP"){ for(const c of DTP_CODES) out.push({r,code:c}); }
     else if(r.Subject===dept){ for(const s of CHAP_STEPS) out.push({r,code:s.code}); } }
   return out;
 }
 function defaultDept(){
   if(!S.me) return "Physics";
-  const cnt={}; for(const r of S.meta){ const p=S.plan[r.ID]||{}; for(const [code,[,o]] of Object.entries(p)){ if(o!==S.me||r.Subject==="All subjects") continue;
+  const cnt={}; for(const r of S.meta){ const p=S.plan[r.ID]||{}; for(const [code,[,o]] of Object.entries(p)){ if(o!==S.me||r.Book) continue;
     const d=DTP_CODES.includes(code)?"DTP":r.Subject; cnt[d]=(cnt[d]||0)+1; } }
   return Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0]||"Physics";
 }
@@ -668,15 +678,15 @@ function viewUpdate(){
   const pick=`<div class="pick stickpick">
     <div><span class="lbl">Exam</span><span class="seg">${["NEET","JEE"].map(e=>`<button data-exam="${e}" class="${S.exam===e?"on":""}">${e}</button>`).join("")}</span></div>
     <div><span class="lbl">Modules</span><span class="seg">${[1,2,3,4,5,6].map(m=>`<button data-mod="${m}" class="${S.mods.includes(m)?"on":""}" title="Click to add or remove; double-click to show only this module">${m}</button>`).join("")}<button data-mod="all" class="${S.mods.length===6?"on":""}">All</button></span></div>
-    <div><span class="lbl">Subject</span><span class="seg">${SUBJECTS[S.exam].map(x=>`<button data-subj="${x}" class="subj ${subj===x?"on":""}">${x==="All subjects"?"Full book":x}<small>${subjPct(x)}%</small></button>`).join("")}</span></div>
+    <div><span class="lbl">Subject</span><span class="seg">${SUBJECTS[S.exam].map(x=>`<button data-subj="${x}" class="subj ${subj===x?"on":""}">${x==="All subjects"?"Books":x}<small>${subjPct(x)}%</small></button>`).join("")}</span></div>
     ${subj!=="All subjects"?`<span class="seg viewtog">${[["grid","Grid"],["cards","Cards"]].map(([k,l])=>`<button data-layout="${k}" class="${layout()===k?"on":""}">${l}</button>`).join("")}</span>`:""}
   </div>`;
   if(subj==="All subjects"){
-    return pick+selMods().map(m=>{ const fb=fullRow(S.exam,m), ch=chaptersOf(S.exam,m);
+    return pick+selMods().map(m=>(S.mods.length>1?`<h2 class="modhead">${S.exam} Module ${m} <span class="muted">CRC ${fmt(S.data.signoff[S.exam+"|"+m])}</span></h2>`:"")+BOOK_ORDER[S.exam].map(sb=>{ const fb=bookRow(S.exam,m,sb), ch=chaptersOf(S.exam,m,sb);
     const pending=ch.filter(r=>CHAP_STEPS.some(s=>!dn(r.ID,s.col))).length;
-    return `<div class="chap ${S.edits[fb.ID]?"dirty":""}"><h3>${S.exam} Module ${m} · Full book <span class="muted">CRC ${fmt(S.data.signoff[S.exam+"|"+m])} · ${pending?`${pending} of ${ch.length} chapters still in progress`:"All chapters finished"}</span></h3>
+    return `<div class="chap ${S.edits[fb.ID]?"dirty":""}"><h3>${S.exam} Module ${m} · ${sb} book <span class="muted">CRC ${fmt(S.data.signoff[S.exam+"|"+m])} · ${pending?`${pending} of ${ch.length} chapters still in progress`:"All chapters finished"}</span></h3>
       <div class="track"><span>Final book</span><div class="steps">${FINAL_STEPS.map(s=>stepBox(fb.ID,s.code)).join("")}</div></div>
-      ${holdSel(fb.ID,FINAL_STEPS)}</div>`; }).join("");
+      ${holdSel(fb.ID,FINAL_STEPS)}</div>`; }).join("")).join("");
   }
   const rows=updRows(subj);
   if(!rows.length) return pick+`<div class="empty">No chapters for this subject in the selected modules.</div>`;
@@ -686,7 +696,7 @@ function viewUpdate(){
     return hdr+cardOf(r); }).join("");
 }
 const selMods=()=>[...S.mods].sort((a,b)=>a-b);
-const updRows=subj=>S.meta.filter(r=>r.Exam===S.exam&&S.mods.includes(r.Module)&&r.Subject===subj).sort((a,b)=>a.Module-b.Module);
+const updRows=subj=>S.meta.filter(r=>!r.Book&&r.Exam===S.exam&&S.mods.includes(r.Module)&&r.Subject===subj).sort((a,b)=>a.Module-b.Module);
 function cardOf(r){
   {
     const left=CHAP_STEPS.filter(s=>!dn(r.ID,s.col)).length, tot=CHAP_STEPS.filter(s=>!isNP(r.ID,s.code)).length;
@@ -697,7 +707,7 @@ function cardOf(r){
 }
 
 function subjPct(x){
-  if(x==="All subjects"){ const ids=selMods().map(m=>fullRow(S.exam,m).ID), cs=ids.flatMap(id=>FINAL_STEPS.filter(s=>!isNP(id,s.code)).map(s=>[id,s.col])); return cs.length?Math.round(cs.filter(([id,c])=>valueOf(id,c)).length*100/cs.length):100; }
+  if(x==="All subjects"){ const ids=selMods().flatMap(m=>booksOf(S.exam,m).map(b=>b.ID)), cs=ids.flatMap(id=>FINAL_STEPS.filter(s=>!isNP(id,s.code)).map(s=>[id,s.col])); return cs.length?Math.round(cs.filter(([id,c])=>valueOf(id,c)).length*100/cs.length):100; }
   const rows=updRows(x); if(!rows.length) return 0;
   const cs=rows.flatMap(r=>CHAP_STEPS.filter(s=>!isNP(r.ID,s.code)).map(s=>[r.ID,s.col])); return cs.length?Math.round(cs.filter(([id,c])=>valueOf(id,c)).length*100/cs.length):100;
 }
@@ -758,7 +768,7 @@ function downloadLog(){
 }
 
 function viewOwners(){
-  const SUBJ_ORDER=["Physics","Chemistry","Biology","Mathematics","All subjects"];
+  const SUBJ_ORDER=["Physics","Chemistry","Biology","Mathematics"];
   const byKey=Object.fromEntries(S.owners.map(o=>[o.key,o]));
   const names=[...new Set([...S.people, ...Object.values(S.ownEdits)])].filter(Boolean).sort();
   const nEd=Object.keys(S.ownEdits).length+Object.keys(S.npEdits).length;
@@ -767,15 +777,15 @@ function viewOwners(){
     const np=k in S.npEdits?S.npEdits[k]:!!S.notplanned[k];
     return `<td class="${np?"isnp":""}"><input class="own ${k in S.ownEdits?"chg":""}" list="peoplelist" data-ok="${esc(k)}" value="${esc(v)}" ${S.ownersWritable&&!np?"":"disabled"}>
       <label class="npbox ${k in S.npEdits?"chg":""}"><input type="checkbox" data-np="${esc(k)}" ${np?"checked":""} ${S.ownersWritable?"":"disabled"}> Not planned</label></td>`; };
-  const steps=sub=>(sub==="All subjects"?FINAL_STEPS:CHAP_STEPS);
+  const steps=sub=>[...CHAP_STEPS,...FINAL_STEPS];
   return `<div class="ownhead"><div><h2 class="sec" style="margin-top:0">Step owners and steps not planned</h2>
       <p class="muted" style="margin:0">Change a name, or tick <b>Not planned</b> for a step a subject doesn't need (for example CMS Corrections for Biology), then press <b>Save</b>. Not-planned steps are left out of progress, overdue counts and task lists, and nobody can enter dates for them. Changes are recorded in Activity.</p></div>
       <div class="ownact">${nEd?`<span class="muted">${nEd} ${nEd===1?"change":"changes"}</span><button class="iconbtn2" id="owndiscard">Discard</button>`:""}<button class="btn" id="ownsave" ${!nEd||S.ownBusy?"disabled":""}>${S.ownBusy?"Saving…":"Save"}</button></div></div>
     ${S.ownersWritable?"":`<div class="err">Owner changes can't be saved yet: add DATABASE_URL (or FLOW_OWNERS_URL) in Render.</div>`}
     <datalist id="peoplelist">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
-    <div class="owngrid">${SUBJ_ORDER.map(sub=>`<div class="owncard"><h3>${sub==="All subjects"?"Full book (all subjects)":sub}</h3>
+    <div class="owngrid">${SUBJ_ORDER.map(sub=>`<div class="owncard"><h3>${sub}</h3>
       <table class="owntab"><thead><tr><th>Step</th><th>NEET owner</th><th>JEE owner</th></tr></thead><tbody>
-      ${steps(sub).map(st=>{const o=byKey[sub+"|"+st.code]; if(!o) return ""; return `<tr><td class="stp">${st.track==="Final book"?"":`<span class="muted">${st.track} ·</span> `}${st.name==="Correction"?"Correction Incorporation":st.name}</td>${cell(o,"NEET")}${cell(o,"JEE")}</tr>`;}).join("")}
+      ${steps(sub).map(st=>{const o=byKey[sub+"|"+st.code]; if(!o) return ""; return `<tr><td class="stp">${`<span class="muted">${st.track==="Final book"?"Book":st.track} ·</span> `}${st.name==="Correction"?"Correction Incorporation":st.name}</td>${cell(o,"NEET")}${cell(o,"JEE")}</tr>`;}).join("")}
       </tbody></table></div>`).join("")}</div>
     <p class="muted" style="font-size:12px">A personal login can always change the steps its person owns, so changing an owner here also changes what that login may edit.${S.data.mode==="excel"?"":" Owner changes are kept with the saved dates and copied into Excel's Setup tab when Excel is connected."}</p>`;
 }
@@ -790,7 +800,7 @@ async function saveOwners(){
   catch(e){ S.ownBusy=false; render(); toast(e.message,true); }
 }
 /* ---------- Plan dates (admin) ---------- */
-function basePlan(exam,m,code){ const id=code.startsWith("F")?fullRow(exam,m).ID:chaptersOf(exam,m)[0]?.ID; return id?(S.plan[id]?.[code]?.[0]||""):""; }
+function basePlan(exam,m,code){ const id=BY[code].track==="Final book"?booksOf(exam,m)[0]?.ID:chaptersOf(exam,m)[0]?.ID; return id?(S.plan[id]?.[code]?.[0]||""):""; }
 function pdVal(exam,m,code){ const k=`${exam}|${m}|${code}`; return k in S.pdEdits?S.pdEdits[k]:basePlan(exam,m,code); }
 function pdChange(i){
   const [exam,m,code]=i.dataset.pd.split("|"), v=i.value, k=i.dataset.pd;
@@ -850,10 +860,10 @@ function viewTasks(){
   <div class="pick"><span class="seg">${[["pending","All pending"],["ready","Ready to start"],["late","Overdue"],["done","Done"]].map(([v,l])=>`<button data-tf="${v}" class="${S.taskFilter===v?"on":""}">${l}</button>`).join("")}</span></div>
   ${show.length?`<table><thead><tr><th>Due</th><th>Book</th><th>Chapter</th><th>Step</th><th>Status</th><th>${S.taskFilter==="done"?"Finished":"Mark done"}</th></tr></thead><tbody>${
     show.slice(0,400).map(x=>{const s=BY[x.code], v=valueOf(x.m.ID,s.col);
-      return `<tr><td>${fmt(x.plan)}</td><td>${x.m.Exam} M${x.m.Module} · ${x.m.Subject==="All subjects"?"Full book":esc(x.m.Subject)}</td>
+      return `<tr><td>${fmt(x.plan)}</td><td>${x.m.Exam} M${x.m.Module} · ${esc(x.m.Subject)}${x.m.Book?" book":""}</td>
       <td>${esc(x.m.Chapter)}</td><td>${s.track==="Final book"?"":s.track+" · "}${s.name}</td>
       <td><span class="pill ${badge[x.st][0]}">${badge[x.st][1]}</span> ${x.st!=="done"?(x.ready?`<span class="ready">Ready</span>`:`<span class="wait">Waiting on earlier step</span>`):""}</td>
-      <td>${x.st==="done"?`${fmt(v)} ${daysLate(x.m.ID,x.code)?`<span class="pill p-soon">${daysLate(x.m.ID,x.code)}d late</span>`:`<span class="pill p-done">On time</span>`}`:canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" max="${S.today}" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
+      <td>${x.st==="done"?`${fmt(v)} ${daysLate(x.m.ID,x.code)?`<span class="pill p-late">${daysLate(x.m.ID,x.code)}d late</span>`:`<span class="pill p-done">On time</span>`}`:canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" max="${S.today}" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
   }</tbody></table>`:`<div class="empty">Nothing here. ${S.taskFilter==="pending"?"All your steps are done.":""}</div>`}`;
 }
 

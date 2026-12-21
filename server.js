@@ -49,7 +49,7 @@ function canEdit(role, id, col) {
   if (role && role.startsWith("member:")) return pe[1] === role.slice(7);
   if (!role || !role.startsWith("dept:")) return false;
   const dept = role.slice(5), m = PLAN.rows.find(r => r.ID === id);
-  if (!m || m.Subject === "All subjects") return false;
+  if (!m || m.Book) return false;   // book steps: admin, or the person who owns the step
   if (dept === "DTP") return DTP_COLS.includes(col);
   return m.Subject === dept && CHAPTER_COLS.includes(col);
 }
@@ -90,7 +90,18 @@ function effectivePlan() {
   return (effCache = out);
 }
 function effectiveSignoff() { const o = {}; for (const b of Object.keys(BASE_DATES)) o[b] = planDate(...b.split("|"), "F3"); return o; }
-function applySettings(obj) { for (const k of Object.keys(SETTINGS)) if (obj && obj[k] && typeof obj[k] === "object") SETTINGS[k] = obj[k]; effCache = null; }
+// Settings saved before each subject became its own book used "All subjects"; spread them to every subject.
+const BOOK_SUBJECTS = [...new Set(PLAN.rows.filter(r => r.Book).map(r => r.Subject))];
+function expandAllSubjects(key, obj) {
+  if (!obj || typeof obj !== "object") return obj;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (!k.startsWith("All subjects|")) { out[k] = v; continue; }
+    for (const sb of BOOK_SUBJECTS) { const nk = sb + k.slice("All subjects".length); if (!(nk in obj)) out[nk] = v; }
+  }
+  return out;
+}
+function applySettings(obj) { for (const k of Object.keys(SETTINGS)) if (obj && obj[k] && typeof obj[k] === "object") SETTINGS[k] = k === "plandates" ? obj[k] : expandAllSubjects(k, obj[k]); effCache = null; }
 function ownersTable() {
   return Object.keys(BASE_OWNERS).map(k => { const [subject, code] = k.split("|");
     return { key: k, subject, code, NEET: BASE_OWNERS[k].NEET !== undefined ? ownerOf(subject, code, "NEET") : null, JEE: BASE_OWNERS[k].JEE !== undefined ? ownerOf(subject, code, "JEE") : null }; });
@@ -144,6 +155,20 @@ async function openDb() {
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_log (id SERIAL PRIMARY KEY, data JSONB NOT NULL)");
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_settings (key TEXT PRIMARY KEY, data JSONB NOT NULL)");
   for (const r of PLAN.rows) await pool.query("INSERT INTO tracker_rows (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [r.ID, blankRow(r.ID)]);
+  // One-time move: book steps saved on the old one-book-per-module rows go to each subject's own book.
+  const BOOK_COLS = ["Book ID & QR", "Cover Page", "Full Book QC", "Ready for Publishing"];
+  for (const [oldId, newIds] of Object.entries(PLAN.oldBookRows || {})) {
+    const { rows: o } = await pool.query("SELECT data FROM tracker_rows WHERE id = $1", [oldId]);
+    if (!o[0] || !BOOK_COLS.some(c => o[0].data[c])) continue;
+    for (const nid of newIds) {
+      const { rows: n } = await pool.query("SELECT data FROM tracker_rows WHERE id = $1", [nid]);
+      if (!n[0] || BOOK_COLS.some(c => n[0].data[c])) continue;
+      const d = { ...n[0].data }; for (const c of BOOK_COLS) d[c] = o[0].data[c] || "";
+      await pool.query("UPDATE tracker_rows SET data = $2 WHERE id = $1", [nid, d]);
+    }
+    await pool.query("UPDATE tracker_rows SET data = data || '{\"Moved\":\"yes\"}'::jsonb WHERE id = $1", [oldId]);
+    for (const c of BOOK_COLS) await pool.query(`UPDATE tracker_rows SET data = jsonb_set(data, '{${c}}', '""') WHERE id = $1`, [oldId]);
+  }
   return pool;
 }
 async function dbRows() { const { rows } = await (await db()).query("SELECT data FROM tracker_rows"); return rows.map(r => r.data); }
