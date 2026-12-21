@@ -17,11 +17,12 @@ A small website that reads and writes `tblUpdate` (and the activity log `tblLog`
 | `VIEW_KEY` | Secret part of the view-only link: `https://<your-site>/?key=<VIEW_KEY>` |
 | `VIEW_PASSWORD` | Optional password for view-only access |
 | `FLOW_GET_URL`, `FLOW_SAVE_URL` | HTTP addresses of the two Power Automate flows |
-| `DATABASE_URL` | Temporary Render database, used until the flows are connected |
+| `DATABASE_URL` | Render database: keeps dates until the flows are connected, and keeps the admin settings (owners, steps not planned, planned dates) |
+| `FLOW_SETTINGS_URL` | Optional third flow that keeps the admin settings in a `tblSettings` table in Excel instead of the database |
 
 `TEAM_PASSWORD` (older setting) still works as the admin password if `ADMIN_PASSWORD` is not set.
 Changing any password signs everyone out. A login with an empty password is turned off.
 
 Render: New → Web Service → this repo → Runtime Node → Build command `npm install` → Start command `node server.js`.
 
-If the CRC dates or owners change in the workbook, `plan.json` must be regenerated.
+Owners, steps not planned and planned dates are changed on the site (admin login: Owners & steps, Plan dates). `plan.json` only holds the starting values.

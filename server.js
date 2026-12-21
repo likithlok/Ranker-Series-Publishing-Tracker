@@ -11,6 +11,7 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 3000;
 const FLOW_GET_URL = process.env.FLOW_GET_URL || "";
 const FLOW_SAVE_URL = process.env.FLOW_SAVE_URL || "";
+const FLOW_SETTINGS_URL = process.env.FLOW_SETTINGS_URL || "";  // third flow: keeps admin settings (owners, not planned, plan dates) in tblSettings in Excel
 // ---------- who can sign in, and what they may change ----------
 // Set these in Render > Environment. Leave a department's password empty to turn that login off.
 const TEAM_PASSWORD = process.env.TEAM_PASSWORD || "";                 // older setting: acts as the admin password
@@ -28,9 +29,10 @@ const VIEW_KEY = process.env.VIEW_KEY || "";                           // secret
 const SECRET = process.env.SESSION_SECRET || crypto.createHash("sha256")
   .update(["rs", ADMIN_PASSWORD, VIEW_PASSWORD, VIEW_KEY, ...Object.values(DEPT_PASSWORDS), ...Object.values(MEMBERS)].join("|")).digest("hex");
 const COL_CODE = { "T AI QC": "T1", "T SME Review": "T2", "T Correction": "T3", "T Final Setting": "T4", "O AI QC": "O1", "O SME Review": "O2", "O Correction": "O3",
-  "O PDF QC": "O4", "O CMS Corrections": "O5", "O Print Ready": "O6", "Cover Page": "F1", "Full Book QC": "F2", "Ready for Publishing": "F3" };
-const DTP_COLS = ["T Final Setting", "O Print Ready"];
-const CHAPTER_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting", "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O Print Ready"];
+  "O PDF QC": "O4", "O CMS Corrections": "O5", "O QR Placement": "OQ", "O Print Ready": "O6",
+  "Book ID & QR": "BQ", "Cover Page": "F1", "Full Book QC": "F2", "Ready for Publishing": "F3" };
+const DTP_COLS = ["T Final Setting", "O QR Placement", "O Print Ready"];
+const CHAPTER_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting", "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O QR Placement", "O Print Ready"];
 function roleFor(password) {
   if (!password) return null;
   const eq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -42,7 +44,9 @@ function roleFor(password) {
 }
 function canEdit(role, id, col) {
   if (role === "admin") return true;
-  if (role && role.startsWith("member:")) return ((PLAN.plan[id] || {})[COL_CODE[col]] || [])[1] === role.slice(7);
+  const pe = (effectivePlan()[id] || {})[COL_CODE[col]] || [];
+  if (pe[2] === "np") return false;
+  if (role && role.startsWith("member:")) return pe[1] === role.slice(7);
   if (!role || !role.startsWith("dept:")) return false;
   const dept = role.slice(5), m = PLAN.rows.find(r => r.ID === id);
   if (!m || m.Subject === "All subjects") return false;
@@ -58,9 +62,39 @@ const DEMO = MODE === "demo";
 
 const PLAN = JSON.parse(fs.readFileSync(path.join(__dirname, "plan.json"), "utf8"));
 const DATE_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting",
-  "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O Print Ready",
-  "Cover Page", "Full Book QC", "Ready for Publishing"];
+  "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O QR Placement", "O Print Ready",
+  "Book ID & QR", "Cover Page", "Full Book QC", "Ready for Publishing"];
 const IDS = new Set(PLAN.rows.map(r => r.ID));
+
+// ---------- admin settings: step owners, steps not planned, planned dates ----------
+// Owners are kept per subject and step, with one name for NEET and one for JEE, like the Setup tab in Excel.
+const BASE_OWNERS = {};   // "Physics|T1" -> { NEET: "...", JEE: "..." }
+const BASE_DATES = {};    // "NEET|1" -> { T1: "2026-12-11", ... }  (every chapter of a module shares the step's planned date)
+for (const r of PLAN.rows) for (const [code, v] of Object.entries(PLAN.plan[r.ID] || {})) {
+  const k = r.Subject + "|" + code; BASE_OWNERS[k] = BASE_OWNERS[k] || {}; BASE_OWNERS[k][r.Exam] = v[1];
+  const b = r.Exam + "|" + r.Module; BASE_DATES[b] = BASE_DATES[b] || {}; BASE_DATES[b][code] = v[0];
+}
+const SETTINGS = { owners: {}, notplanned: {}, plandates: {} };
+let effCache = null;
+function ownerOf(subject, code, exam) { const o = SETTINGS.owners[subject + "|" + code]; return (o && o[exam]) || (BASE_OWNERS[subject + "|" + code] || {})[exam] || ""; }
+function planDate(exam, module, code) { const o = SETTINGS.plandates[exam + "|" + module]; return (o && o[code]) || (BASE_DATES[exam + "|" + module] || {})[code] || ""; }
+const isNotPlanned = (subject, code, exam) => !!SETTINGS.notplanned[subject + "|" + code + "|" + exam];
+function effectivePlan() {
+  if (effCache) return effCache;
+  const out = {};
+  for (const r of PLAN.rows) { out[r.ID] = {};
+    for (const code of Object.keys(PLAN.plan[r.ID] || {})) {
+      const e = [planDate(r.Exam, r.Module, code), ownerOf(r.Subject, code, r.Exam)];
+      if (isNotPlanned(r.Subject, code, r.Exam)) e.push("np");
+      out[r.ID][code] = e; } }
+  return (effCache = out);
+}
+function effectiveSignoff() { const o = {}; for (const b of Object.keys(BASE_DATES)) o[b] = planDate(...b.split("|"), "F3"); return o; }
+function applySettings(obj) { for (const k of Object.keys(SETTINGS)) if (obj && obj[k] && typeof obj[k] === "object") SETTINGS[k] = obj[k]; effCache = null; }
+function ownersTable() {
+  return Object.keys(BASE_OWNERS).map(k => { const [subject, code] = k.split("|");
+    return { key: k, subject, code, NEET: BASE_OWNERS[k].NEET !== undefined ? ownerOf(subject, code, "NEET") : null, JEE: BASE_OWNERS[k].JEE !== undefined ? ownerOf(subject, code, "JEE") : null }; });
+}
 
 // ---------- dates ----------
 const EPOCH = Date.UTC(1899, 11, 30);
@@ -96,12 +130,19 @@ let demoRows = PLAN.rows.map(r => blankRow(r.ID));
 
 // ---------- temporary database (Render Postgres) ----------
 let pool = null;
+let poolReady = null;
 async function db() {
-  if (pool) return pool;
+  if (poolReady) return poolReady;
+  poolReady = openDb().catch(e => { poolReady = null; pool = null; throw new Error("Can't reach the database: " + e.message); });
+  return poolReady;
+}
+async function openDb() {
   const { Pool } = require("pg");
   pool = new Pool({ connectionString: DATABASE_URL, ssl: /render\.com|sslmode=require/.test(DATABASE_URL) ? { rejectUnauthorized: false } : false, max: 3 });
+  pool.on("error", e => console.error("Database connection dropped (will reconnect):", e.message));
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_rows (id TEXT PRIMARY KEY, data JSONB NOT NULL)");
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_log (id SERIAL PRIMARY KEY, data JSONB NOT NULL)");
+  await pool.query("CREATE TABLE IF NOT EXISTS tracker_settings (key TEXT PRIMARY KEY, data JSONB NOT NULL)");
   for (const r of PLAN.rows) await pool.query("INSERT INTO tracker_rows (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [r.ID, blankRow(r.ID)]);
   return pool;
 }
@@ -128,7 +169,8 @@ const META = Object.fromEntries(PLAN.rows.map(r => [r.ID, r]));
 const STEP_LABEL = {
   "T AI QC": "Theory · AI QC", "T SME Review": "Theory · SME Review", "T Correction": "Theory · Correction", "T Final Setting": "Theory · Final Setting",
   "O AI QC": "Objective · AI QC", "O SME Review": "Objective · SME Review", "O Correction": "Objective · Correction", "O PDF QC": "Objective · PDF QC",
-  "O CMS Corrections": "Objective · CMS Corrections", "O Print Ready": "Objective · Print Ready",
+  "O CMS Corrections": "Objective · CMS Corrections", "O QR Placement": "Objective · QR Code Placement", "O Print Ready": "Objective · Print Ready",
+  "Book ID & QR": "Book ID & QR Code Generation",
   "Cover Page": "Add Cover Page", "Full Book QC": "Full Book QC", "Ready for Publishing": "Ready for Publishing" };
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const nice = iso => iso ? `${+iso.slice(8, 10)} ${MON[+iso.slice(5, 7) - 1]}` : "";
@@ -159,8 +201,33 @@ async function getRows(force) {
   const out = await callFlow(FLOW_GET_URL, { action: "get" });
   const list = Array.isArray(out) ? out : asList(out && (out.rows || out.value || out.body));
   if (out && !Array.isArray(out) && out.log !== undefined) logCache = normLog(asList(out.log));
+  if (out && !Array.isArray(out) && out.settings !== undefined && SETTINGS_IN_EXCEL()) {
+    const o = {}; for (const r of asList(out.settings)) { try { if (r.Key) o[r.Key] = JSON.parse(r.Value || "{}"); } catch {} }
+    applySettings(o);
+  }
   cache = normalise(list); cacheAt = Date.now();
   return cache;
+}
+let settingsLoaded = false;
+const SETTINGS_IN_EXCEL = () => EXCEL && !!FLOW_SETTINGS_URL;
+async function loadSettings(force) {
+  if (DEMO || SETTINGS_IN_EXCEL()) return;          // Excel: settings arrive with the Get flow
+  if (!DATABASE_URL || (settingsLoaded && !force)) return;
+  const { rows } = await (await db()).query("SELECT key, data FROM tracker_settings");
+  applySettings(Object.fromEntries(rows.map(r => [r.key, r.data]))); settingsLoaded = true;
+}
+async function storeSetting(key, value) {
+  if (SETTINGS_IN_EXCEL()) { await callFlow(FLOW_SETTINGS_URL, { Key: key, Value: JSON.stringify(value) }); cache = null; }
+  else if (DATABASE_URL) await (await db()).query("INSERT INTO tracker_settings (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2", [key, value]);
+  else if (!DEMO) throw Object.assign(new Error("Settings need DATABASE_URL (or FLOW_SETTINGS_URL) set in Render."), { code: 400 });
+  SETTINGS[key] = value; effCache = null;
+}
+async function logEntries(entries) {
+  for (const entry of entries) {
+    if (DEMO) demoLog.unshift(normLog([entry])[0]);
+    else if (MODE === "db") await (await db()).query("INSERT INTO tracker_log (data) VALUES ($1)", [entry]);
+    else logCache.unshift(normLog([entry])[0]);   // Excel: shown until the next refresh (settings changes are not written to tblLog)
+  }
 }
 async function getLog() {
   if (DEMO) return demoLog;
@@ -185,6 +252,9 @@ async function saveRow(p, role) {
   for (const c of DATE_COLS) {
     let v = changed.has(c) ? (p.values && p.values[c] ? String(p.values[c]) : "") : (latest[c] || "");
     if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error("Bad date for " + c);
+    // A step can't be marked done on a day that hasn't happened yet (India time).
+    if (v && changed.has(c) && v > nowIST().slice(0, 10))
+      throw Object.assign(new Error(`${STEP_LABEL[c] || c}: ${nice(v)} is in the future. Enter the date the step was actually finished.`), { code: 400 });
     body[c] = toSerial(v);
   }
   const hold = p.holdChanged === false ? (latest.hold || "") : (p.hold || "");
@@ -215,6 +285,63 @@ async function saveRow(p, role) {
     cache = null;
   }
   return { ok: true, at: body["Updated at"], changes };
+}
+
+const CODE_NAME = () => Object.fromEntries(Object.entries(COL_CODE).map(([c, code]) => [code, STEP_LABEL[c]]));
+async function saveOwners(changes, by) {
+  if (!Array.isArray(changes) || !changes.length) throw Object.assign(new Error("Nothing to change"), { code: 400 });
+  const next = JSON.parse(JSON.stringify(SETTINGS.owners)), lines = [];
+  for (const c of changes) {
+    const k = c.subject + "|" + c.code, exam = c.exam, name = String(c.owner || "").trim().replace(/\s+/g, " ");
+    if (!BASE_OWNERS[k] || BASE_OWNERS[k][exam] === undefined) throw Object.assign(new Error("Unknown step: " + k + " " + exam), { code: 400 });
+    if (!name || name.length > 60) throw Object.assign(new Error("Each owner needs a name (up to 60 characters)."), { code: 400 });
+    const before = ownerOf(c.subject, c.code, exam);
+    if (before === name) continue;
+    next[k] = next[k] || {}; next[k][exam] = name; lines.push({ k, exam, before, name });
+  }
+  if (!lines.length) return { ok: true, changed: 0 };
+  await storeSetting("owners", next);
+  const when = nowIST(), cn = CODE_NAME();
+  await logEntries(lines.map(l => { const [subject, code] = l.k.split("|");
+    return { When: when, By: by || "Admin", Exam: l.exam, Module: "", Subject: subject, Chapter: "(owner change)", ID: "", Changes: `Owner of ${cn[code]}: ${l.before || "none"} → ${l.name}` }; }));
+  return { ok: true, changed: lines.length };
+}
+async function saveNotPlanned(changes, by) {
+  if (!Array.isArray(changes) || !changes.length) throw Object.assign(new Error("Nothing to change"), { code: 400 });
+  const next = { ...SETTINGS.notplanned }, lines = [];
+  for (const c of changes) {
+    const k = c.subject + "|" + c.code;
+    if (!BASE_OWNERS[k] || BASE_OWNERS[k][c.exam] === undefined) throw Object.assign(new Error("Unknown step: " + k), { code: 400 });
+    const key = k + "|" + c.exam, was = !!next[key], now = !!c.notPlanned;
+    if (was === now) continue;
+    if (now) next[key] = true; else delete next[key];
+    lines.push({ subject: c.subject, code: c.code, exam: c.exam, now });
+  }
+  if (!lines.length) return { ok: true, changed: 0 };
+  await storeSetting("notplanned", next);
+  const when = nowIST(), cn = CODE_NAME();
+  await logEntries(lines.map(l => ({ When: when, By: by || "Admin", Exam: l.exam, Module: "", Subject: l.subject, Chapter: "(plan change)", ID: "",
+    Changes: `${cn[l.code]} marked ${l.now ? "not planned" : "planned again"}` })));
+  return { ok: true, changed: lines.length };
+}
+async function savePlanDates(changes, by) {
+  if (!Array.isArray(changes) || !changes.length) throw Object.assign(new Error("Nothing to change"), { code: 400 });
+  const next = JSON.parse(JSON.stringify(SETTINGS.plandates)), lines = [];
+  for (const c of changes) {
+    const b = c.exam + "|" + c.module;
+    if (!BASE_DATES[b] || !BASE_DATES[b][c.code]) throw Object.assign(new Error("Unknown module or step"), { code: 400 });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.date || ""))) throw Object.assign(new Error("Each planned date must be a date."), { code: 400 });
+    const before = planDate(c.exam, c.module, c.code);
+    if (before === c.date) continue;
+    next[b] = next[b] || {}; next[b][c.code] = c.date; lines.push({ ...c, before });
+  }
+  if (!lines.length) return { ok: true, changed: 0 };
+  await storeSetting("plandates", next);
+  const when = nowIST(), cn = CODE_NAME(), byBook = {};
+  for (const l of lines) (byBook[l.exam + "|" + l.module] = byBook[l.exam + "|" + l.module] || []).push(`${cn[l.code]}: ${nice(l.before)} → ${nice(l.date)}`);
+  await logEntries(Object.entries(byBook).map(([b, ch]) => { const [exam, module] = b.split("|");
+    return { When: when, By: by || "Admin", Exam: exam, Module: module, Subject: "All subjects", Chapter: "(planned dates)", ID: "", Changes: "Planned date " + ch.join("; ") }; }));
+  return { ok: true, changed: lines.length };
 }
 
 // ---------- auth ----------
@@ -267,12 +394,25 @@ http.createServer(async (req, res) => {
       if (!role) return send(res, 401, { error: "Sign in" });
       if (url.pathname === "/api/data" && req.method === "GET") {
         const rows = await getRows(url.searchParams.get("fresh") === "1");
-        return send(res, 200, { demo: DEMO, mode: MODE, role, roleLabel: roleLabel(role), canSync: role === "admin" && EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: PLAN.plan, signoff: PLAN.signoff || {}, today: nowIST().slice(0, 10) });
+        await loadSettings(url.searchParams.get("fresh") === "1");
+        return send(res, 200, { demo: DEMO, mode: MODE, role, roleLabel: roleLabel(role), canSync: role === "admin" && EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: effectivePlan(), owners: role === "admin" ? ownersTable() : undefined,
+          notplanned: SETTINGS.notplanned, settingsWritable: DEMO || !!DATABASE_URL || SETTINGS_IN_EXCEL(), signoff: effectiveSignoff(), today: nowIST().slice(0, 10) });
       }
       if (url.pathname === "/api/save" && req.method === "POST") {
         try { return send(res, 200, await saveRow(await readBody(req), role)); }
-        catch (e) { if (e.code === 403) return send(res, 403, { error: e.message }); throw e; }
+        catch (e) { if (e.code === 403 || e.code === 400) return send(res, e.code, { error: e.message }); throw e; }
       }
+    if (url.pathname === "/api/owners" && req.method === "POST") {
+      if (role !== "admin") return send(res, 403, { error: "Only the admin login can change owners." });
+      try { const b = await readBody(req); return send(res, 200, await saveOwners(b.changes, b.by)); }
+      catch (e) { if (e.code === 400) return send(res, 400, { error: e.message }); throw e; }
+    }
+    if ((url.pathname === "/api/notplanned" || url.pathname === "/api/plandates") && req.method === "POST") {
+      if (role !== "admin") return send(res, 403, { error: "Only the admin login can change the plan." });
+      try { const b = await readBody(req);
+        return send(res, 200, url.pathname === "/api/notplanned" ? await saveNotPlanned(b.changes, b.by) : await savePlanDates(b.changes, b.by)); }
+      catch (e) { if (e.code === 400) return send(res, 400, { error: e.message }); throw e; }
+    }
     if (url.pathname === "/api/log" && req.method === "GET") {
       return send(res, 200, { log: await getLog() });
     }
@@ -297,6 +437,10 @@ http.createServer(async (req, res) => {
         await callFlow(FLOW_SAVE_URL, { ...row, "Updated at": row["Updated at"] || nowIST(), Exam: m.Exam, Module: String(m.Module), Subject: m.Subject, Chapter: m.Chapter,
           Changes: "Copied from the temporary database" + (row["Updated by"] ? ` (last saved by ${row["Updated by"]})` : "") }); n++;
       }
+      if (FLOW_SETTINGS_URL) {
+        const { rows: st } = await (await db()).query("SELECT key, data FROM tracker_settings");
+        for (const r of st) await callFlow(FLOW_SETTINGS_URL, { Key: r.key, Value: JSON.stringify(r.data) });
+      }
       cache = null;
       return send(res, 200, { ok: true, copied: n });
     }
@@ -313,10 +457,15 @@ http.createServer(async (req, res) => {
     let f = url.pathname === "/" ? "/index.html" : url.pathname;
     f = path.join(__dirname, "public", path.normalize(f).replace(/^(\.\.[/\\])+/, ""));
     if (!f.startsWith(path.join(__dirname, "public")) || !fs.existsSync(f)) f = path.join(__dirname, "public", "index.html");
+    if (!fs.existsSync(f)) { res.writeHead(500, { "Content-Type": "text/plain" }); return res.end("public/index.html is missing. Upload index.html into the public folder on GitHub."); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" });
-    fs.createReadStream(f).pipe(res);
+    fs.createReadStream(f).on("error", () => res.end()).pipe(res);
   } catch (e) {
     console.error(e);
-    send(res, 502, { error: String(e.message || e) });
+    try { send(res, 502, { error: String(e.message || e) }); } catch {}
   }
 }).listen(PORT, () => console.log(`Tracker on :${PORT} (storage: ${MODE})`));
+
+// Log unexpected errors instead of stopping the whole site.
+process.on("unhandledRejection", e => console.error("Unhandled error:", e));
+process.on("uncaughtException", e => console.error("Unexpected error:", e));
