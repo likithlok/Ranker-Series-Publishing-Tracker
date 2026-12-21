@@ -139,6 +139,40 @@ table.owners td,table.owners th{font-size:12.5px;padding:7px 10px}
 .legend .lt{font-weight:600;color:var(--ink)}
 @media (max-width:1000px){.deptgrid{grid-template-columns:1fr}}
 
+/* multi-module */
+.grid tr.modrow td{background:#ece8fb;border-top:2px solid #d8d1f5;padding:7px 8px}
+.grid tr.modrow td.ch{background:#ece8fb;color:var(--brand)}
+h2.modhead{font:800 16px Archivo,sans-serif;margin:22px 0 10px;color:var(--brand)} h2.modhead .muted{font:500 12.5px Inter,sans-serif}
+
+/* not planned */
+.grid td.s-np,.step.s-np{background:repeating-linear-gradient(135deg,#f4f5f8 0 6px,#eceef3 6px 12px);color:var(--idle)}
+.grid td.s-np .npl{font-size:11px;font-weight:600;color:var(--idle);padding:10px 4px;text-align:center}
+.step.s-np .pl{color:var(--idle);font-weight:600}
+.pipe .sg.np{background:repeating-linear-gradient(135deg,#eef0f4 0 3px,#dfe2e9 3px 6px)}
+.heat td.npc{background:repeating-linear-gradient(135deg,#f4f5f8 0 6px,#eceef3 6px 12px);color:var(--idle);font-weight:500;font-size:11px}
+
+/* owners */
+.ownhead{display:flex;gap:20px;align-items:flex-end;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
+.ownact{display:flex;gap:10px;align-items:center}
+.owngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:16px;margin-bottom:12px}
+@media (max-width:640px){.owngrid{grid-template-columns:1fr}}
+.owncard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.owncard h3{margin:0 0 8px;font:800 15px Archivo,sans-serif}
+table.owntab{border:0;border-radius:0;table-layout:fixed} .owntab th:first-child{width:40%} .owntab th,.owntab td{padding:5px 6px;font-size:12.5px;border-bottom:1px solid #f0f1f5}
+.owntab td.stp{white-space:normal} .owntab td.na{color:#c5c9d3;text-align:center}
+input.own{width:100%;border:1px solid var(--line);border-radius:6px;padding:4px 7px;font-size:12.5px;background:#fff}
+input.own.chg{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+
+/* plan dates + not planned boxes */
+.npbox{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--sub);margin-top:3px;cursor:pointer;white-space:nowrap}
+.npbox.chg{color:var(--brand);font-weight:600}
+.owntab td.isnp input.own{background:repeating-linear-gradient(135deg,#f4f5f8 0 6px,#eceef3 6px 12px);color:var(--idle);text-decoration:line-through}
+.pdgrid td{padding:4px} .pdgrid td input{width:100%;border:1px solid transparent;border-radius:6px;padding:3px 1px;font-size:11.5px;background:transparent}
+.pdgrid td input:hover,.pdgrid td input:focus{border-color:#c9c3ee;background:#fff;outline:0}
+.pdgrid td.chg{box-shadow:inset 0 0 0 2px var(--brand)} .pdgrid td.warn{background:var(--soon-soft)} .pdgrid td.crc{background:#f4f1fd;font-weight:600}
+.pdgrid td.crc input{font-weight:600}
+.pdgrid th.crch{background:#ece8fb !important;color:var(--brand)}
+
 /* roles */
 .rolebadge{background:#fff;color:var(--brand);border-radius:20px;padding:4px 10px;font-weight:700;font-size:12px;white-space:nowrap}
 .rolebadge.view{background:#fde68a;color:#7a5210}
@@ -220,7 +254,9 @@ const STEPS = [
   {code:"O3",col:"O Correction",track:"Objective",name:"Correction"},
   {code:"O4",col:"O PDF QC",track:"Objective",name:"PDF QC"},
   {code:"O5",col:"O CMS Corrections",track:"Objective",name:"CMS Corrections"},
+  {code:"OQ",col:"O QR Placement",track:"Objective",name:"QR Code Placement"},
   {code:"O6",col:"O Print Ready",track:"Objective",name:"Print Ready"},
+  {code:"BQ",col:"Book ID & QR",track:"Final book",name:"Book ID & QR Code Generation",early:true},
   {code:"F1",col:"Cover Page",track:"Final book",name:"Add Cover Page"},
   {code:"F2",col:"Full Book QC",track:"Final book",name:"Full Book QC"},
   {code:"F3",col:"Ready for Publishing",track:"Final book",name:"Ready for Publishing"}
@@ -230,7 +266,7 @@ const CHAP_STEPS = STEPS.filter(s=>s.track!=="Final book"), FINAL_STEPS = STEPS.
 const SUBJECTS = {NEET:["Physics","Chemistry","Biology","All subjects"], JEE:["Physics","Chemistry","Mathematics","All subjects"]};
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-const S = {view:"progress", log:null, logWho:"All", logExam:"All", logQ:"", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", module:1, subject:"Physics", me:localStorage.getItem("rs_me")||"",
+const S = {view:"progress", ownEdits:{}, npEdits:{}, pdEdits:{}, ownBusy:false, pdBusy:false, log:null, logWho:"All", logExam:"All", logQ:"", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", mods:[1], subject:"Physics", me:localStorage.getItem("rs_me")||"",
            data:null, edits:{}, rowMsg:{}, error:"", busy:false, taskFilter:"pending", loadedAt:null};
 const $ = s=>document.querySelector(s);
 const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -258,6 +294,8 @@ async function load(fresh){
     else if(S.role.startsWith("dept:")){ const d=S.role.slice(5); S.people=[...new Set(deptCells(d).map(x=>S.plan[x.r.ID]?.[x.code]?.[1]).filter(Boolean))].sort(); if(!S.dept) S.dept=d; }
     if(S.me && !S.people.includes(S.me)) S.me="";
     if(isViewer() && ["update","tasks"].includes(S.view)) S.view="progress";
+    if((S.view==="owners"||S.view==="plandates") && S.role!=="admin") S.view="progress";
+    S.owners=j.owners||[]; S.ownersWritable=!!j.settingsWritable; S.notplanned=j.notplanned||{};
     render();
   }catch(e){ if(e.message!=="signin"){ S.error="Couldn't load the tracker: "+e.message; render(); } }
 }
@@ -265,9 +303,9 @@ async function load(fresh){
 /* ---------- status logic ---------- */
 function valueOf(id,col){ const e=S.edits[id]; if(e && col in e) return e[col]; return S.rows[id]?.[col]||""; }
 function holdOf(id){ const e=S.edits[id]; if(e && "hold" in e) return e.hold; return S.rows[id]?.hold||""; }
-const DTP_COLS=["T Final Setting","O Print Ready"];
+const DTP_COLS=["T Final Setting","O QR Placement","O Print Ready"];
 function canEditC(id,col){
-  const r=S.role; if(r==="admin") return true; if(!r||r==="view") return false;
+  const r=S.role; if(isNP(id,COL2CODE[col])) return false; if(r==="admin") return true; if(!r||r==="view") return false;
   const m=S.metaById[id]; if(!m) return false;
   if(r.startsWith("member:")){ const code=STEPS.find(x=>x.col===col)?.code; return S.plan[id]?.[code]?.[1]===r.slice(7); }
   if(m.Subject==="All subjects") return false;
@@ -275,23 +313,29 @@ function canEditC(id,col){
   return m.Subject===d && CHAP_STEPS.some(x=>x.col===col);
 }
 const isViewer=()=>S.role==="view";
-function isLate(id,code){ const s=BY[code], plan=S.plan[id]?.[code]?.[0]; return !valueOf(id,s.col) && !!plan && plan<S.today; }
+const isNP=(id,code)=>S.plan[id]?.[code]?.[2]==="np";
+const COL2CODE=Object.fromEntries(STEPS.map(x=>[x.col,x.code]));
+const dn=(id,col)=>!!valueOf(id,col)||isNP(id,COL2CODE[col]);   // finished, or not planned for this chapter
+function isLate(id,code){ const s=BY[code], plan=S.plan[id]?.[code]?.[0]; return !valueOf(id,s.col) && !isNP(id,code) && !!plan && plan<S.today; }
 function stepState(id,code){
   const s=BY[code], done=valueOf(id,s.col), plan=S.plan[id]?.[code]?.[0];
   if(done) return "done";
+  if(isNP(id,code)) return "np";
   if(holdOf(id)===s.col) return "hold";
   if(plan && plan<S.today) return "late";
   if(plan && plan<=addDays(S.today,2)) return "soon";
   return "idle";
 }
 function prevDone(id,code){
-  const s=BY[code]; const list=s.track==="Final book"?FINAL_STEPS:STEPS.filter(x=>x.track===s.track);
+  const s=BY[code]; if(s.early) return true;
+  if(code==="OQ"){ const m=S.metaById[id]; const fb=m&&fullRow(m.Exam,m.Module); if(fb && !dn(fb.ID,"Book ID & QR")) return false; }
+  const list=s.track==="Final book"?FINAL_STEPS.filter(x=>!x.early):STEPS.filter(x=>x.track===s.track);
   const i=list.indexOf(s); if(i<=0){
     if(s.track!=="Final book") return true;
-    // first final step waits for every chapter in the book
-    const m=S.meta.find(r=>r.ID===id); return chaptersOf(m.Exam,m.Module).every(r=>CHAP_STEPS.every(cs=>valueOf(r.ID,cs.col)));
+    // first full-book step waits for every chapter in the book
+    const m=S.meta.find(r=>r.ID===id); return chaptersOf(m.Exam,m.Module).every(r=>CHAP_STEPS.every(cs=>dn(r.ID,cs.col)));
   }
-  return !!valueOf(id,list[i-1].col);
+  for(let j=i-1;j>=0;j--){ if(isNP(id,list[j].code)) continue; return !!valueOf(id,list[j].col); } return true;
 }
 const chaptersOf=(exam,mod,subj)=>S.meta.filter(r=>r.Exam===exam&&r.Module===mod&&r.Subject!=="All subjects"&&(!subj||r.Subject===subj));
 const fullRow=(exam,mod)=>S.meta.find(r=>r.Exam===exam&&r.Module===mod&&r.Subject==="All subjects");
@@ -300,10 +344,10 @@ function bookSummary(exam,mod){
   const ch=chaptersOf(exam,mod), fb=fullRow(exam,mod);
   let total=0,done=0,late=0,hold=0;
   const cells=[...ch.flatMap(r=>CHAP_STEPS.map(s=>[r.ID,s.code])), ...FINAL_STEPS.map(s=>[fb.ID,s.code])];
-  for(const [id,c] of cells){ total++; const st=stepState(id,c); if(st==="done")done++; if(isLate(id,c))late++; if(st==="hold")hold++; }
-  const stageOf=track=>{ for(const s of STEPS.filter(x=>x.track===track)){ const left=ch.filter(r=>!valueOf(r.ID,s.col)).length; if(left) return {name:s.name,left}; } return null; };
+  for(const [id,c] of cells){ const st=stepState(id,c); if(st==="np") continue; total++; if(st==="done")done++; if(isLate(id,c))late++; if(st==="hold")hold++; }
+  const stageOf=track=>{ for(const s of STEPS.filter(x=>x.track===track)){ const left=ch.filter(r=>!dn(r.ID,s.col)).length; if(left) return {name:s.name,left}; } return null; };
   const th=stageOf("Theory"), ob=stageOf("Objective");
-  let fin=null; if(!th&&!ob){ for(const s of FINAL_STEPS){ if(!valueOf(fb.ID,s.col)){ fin=s.name; break; } } }
+  let fin=null; if(!th&&!ob){ for(const s of FINAL_STEPS){ if(!dn(fb.ID,s.col)){ fin=s.name; break; } } }
   return {pct:Math.round(done*100/total), late, hold, th, ob, fin, signoff:S.plan[fb.ID]?.F3?.[0], published:!th&&!ob&&!fin};
 }
 
@@ -327,10 +371,10 @@ function render(){
       </div>
     </div>
     <nav>
-      ${[["progress","Progress"],["level","Module level"],["dept",isViewer()?"Departments":"My department"],["update","Update dates"],["tasks","My tasks"],["activity","Activity"]].filter(([k])=>!(isViewer()&&(k==="update"||k==="tasks"))).map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
+      ${[["progress","Progress"],["level","Module level"],["dept",isViewer()?"Departments":"My department"],["update","Update dates"],["tasks","My tasks"],["activity","Activity"],["owners","Owners & steps"],["plandates","Plan dates"]].filter(([k])=>!(isViewer()&&(k==="update"||k==="tasks"))&&!((k==="owners"||k==="plandates")&&S.role!=="admin")).map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
     </nav>
   </header>
-  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="dept"?viewDept():S.view==="activity"?viewActivity():S.view==="update"?viewUpdate():viewTasks()}</main>
+  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="dept"?viewDept():S.view==="activity"?viewActivity():S.view==="owners"?viewOwners():S.view==="plandates"?viewPlanDates():S.view==="update"?viewUpdate():viewTasks()}</main>
   <div class="toast" id="toast"></div>
   <div class="savebar ${dirty&&!isViewer()?"show":""}"><div class="in">
     <span>${dirty} ${dirty===1?"chapter":"chapters"} changed</span>
@@ -349,21 +393,22 @@ function gradeLegend(){ return [...GRADES].reverse().map(([,c,l])=>`<span><b sty
 function pipeline(exam,m){
   const ch=chaptersOf(exam,m), fb=fullRow(exam,m);
   const line=(lab,steps,rows)=>`<div class="ln"><em>${lab}</em>${steps.map(st=>{
-      const n=rows.length, d=rows.filter(r=>valueOf(r.ID,st.col)).length, f=n?d/n:0;
+      const pr=rows.filter(r=>!isNP(r.ID,st.code)), n=pr.length, d=pr.filter(r=>valueOf(r.ID,st.col)).length, f=n?d/n:0;
+      if(!n) return `<span class="sg np" title="${st.track} · ${st.name}: not planned"></span>`;
       const late=rows.some(r=>isLate(r.ID,st.code)), hold=rows.some(r=>stepState(r.ID,st.code)==="hold");
       return `<span class="sg ${late?"late":hold?"hold":""}" title="${st.track} · ${st.name}: ${d} of ${n} done${late?" · overdue":""}"><i style="width:${f*100}%;background:${grade(f)}"></i></span>`;}).join("")}</div>`;
   return `<div class="pipe">${line("Theory",STEPS.filter(s=>s.track==="Theory"),ch)}${line("Objective",STEPS.filter(s=>s.track==="Objective"),ch)}${line("Final book",FINAL_STEPS,[fb])}</div>`;
 }
 function viewProgress(){
-  let tot=0,dn=0,late=0,soon=0,pub=0;
+  let tot=0,dn_=0,late=0,soon=0,pub=0;
   for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]){
     const ch=chaptersOf(exam,m), fb=fullRow(exam,m);
     const cells=[...ch.flatMap(r=>CHAP_STEPS.map(s=>[r.ID,s.code])), ...FINAL_STEPS.map(s=>[fb.ID,s.code])];
-    for(const [id,c] of cells){ tot++; const st=stepState(id,c); if(st==="done")dn++; else if(isLate(id,c))late++; else if(st==="soon")soon++; }
+    for(const [id,c] of cells){ const st=stepState(id,c); if(st==="np") continue; tot++; if(st==="done")dn_++; else if(isLate(id,c))late++; else if(st==="soon")soon++; }
     if(valueOf(fb.ID,"Ready for Publishing")) pub++;
   }
   return `<div class="overall">
-    <div class="kpi"><b>${Math.round(dn*100/tot)}%</b><span>All steps done (${dn} of ${tot})</span></div>
+    <div class="kpi"><b>${Math.round(dn_*100/tot)}%</b><span>All steps done (${dn_} of ${tot})</span></div>
     <div class="kpi"><b style="color:var(--late)">${late}</b><span>Steps overdue</span></div>
     <div class="kpi"><b style="color:var(--soon)">${soon}</b><span>Due in next 2 days</span></div>
     <div class="kpi"><b style="color:var(--done)">${pub} / 12</b><span>Books ready for publishing</span></div></div>
@@ -384,21 +429,21 @@ function viewProgress(){
 /* ---------- Module level ---------- */
 function trackNow(exam,m,track,subj){
   const ch=chaptersOf(exam,m,subj), steps=STEPS.filter(s=>s.track===track), n=ch.length;
-  if(steps.every(s=>ch.every(r=>valueOf(r.ID,s.col)))) return {txt:`${track} done`, done:true};
+  if(steps.every(s=>ch.every(r=>dn(r.ID,s.col)))) return {txt:`${track} done`, done:true};
   const started=ch.some(r=>steps.some(s=>valueOf(r.ID,s.col)||holdOf(r.ID)===s.col||(S.plan[r.ID]?.[s.code]?.[0]||"9")<=S.today));
   if(!started) return {txt:"Not started", none:true};
-  const s=steps.find(s=>ch.some(r=>!valueOf(r.ID,s.col))); const d=ch.filter(r=>valueOf(r.ID,s.col)).length;
+  const s=steps.find(s=>ch.some(r=>!dn(r.ID,s.col))); const d=ch.filter(r=>dn(r.ID,s.col)).length;
   return {txt:`<b>${s.name}</b>\n${d} of ${n} done`};
 }
 function moduleStage(exam,m,subj){
   const ch=chaptersOf(exam,m,subj), fb=fullRow(exam,m), all=chaptersOf(exam,m);
   const th=trackNow(exam,m,"Theory",subj), ob=trackNow(exam,m,"Objective",subj);
-  const allCh=ch.every(r=>CHAP_STEPS.every(s=>valueOf(r.ID,s.col)));
-  const bookReady=all.every(r=>CHAP_STEPS.every(s=>valueOf(r.ID,s.col)));
+  const allCh=ch.every(r=>CHAP_STEPS.every(s=>dn(r.ID,s.col)));
+  const bookReady=all.every(r=>CHAP_STEPS.every(s=>dn(r.ID,s.col)));
   const pubd=!!valueOf(fb.ID,"Ready for Publishing");
   const stage=pubd?3:allCh?2:(th.none&&ob.none)?0:1;
-  const fin=pubd?"Full book done":!bookReady?"Waiting for chapters":`<b>${FINAL_STEPS.find(s=>!valueOf(fb.ID,s.col)).name}</b>`;
-  const complete=ch.filter(r=>CHAP_STEPS.every(s=>valueOf(r.ID,s.col))).length;
+  const fin=pubd?"Full book done":!bookReady?"Waiting for chapters":`<b>${(FINAL_STEPS.find(s=>!dn(fb.ID,s.col))||{name:"—"}).name}</b>`;
+  const complete=ch.filter(r=>CHAP_STEPS.every(s=>dn(r.ID,s.col))).length;
   let late=0; for(const r of ch) for(const s of CHAP_STEPS) if(isLate(r.ID,s.code)) late++; if(!subj) for(const s of FINAL_STEPS) if(isLate(fb.ID,s.code)) late++;
   return {stage, th, ob, fin, complete, n:ch.length, late, signoff:S.data.signoff[exam+"|"+m]};
 }
@@ -416,9 +461,9 @@ function viewLevel(){
     for(const m of [1,2,3,4,5,6]){ if(subj && !chaptersOf(exam,m,subj).length) continue; list.push({exam,m,...moduleStage(exam,m,subj)}); } }
   const names=subj?["Not started","In progress",`${subj} done`,"Ready for Publishing"]:STAGE_NAMES;
   const cnt=k=>list.filter(x=>x.stage===k).length;
-  const heatCell=(f)=>`<td style="background:${f>0?grade(f):"transparent"};color:${gradeText(f)}">${Math.round(f*100)}%</td>`;
-  const frac=(exam,m,st)=>{ if(st.track==="Final book") return valueOf(fullRow(exam,m).ID,st.col)?1:0;
-    const ch=chaptersOf(exam,m,subj); return ch.length?ch.filter(r=>valueOf(r.ID,st.col)).length/ch.length:0; };
+  const heatCell=(f)=>f===null?`<td class="npc">Not planned</td>`:`<td style="background:${f>0?grade(f):"transparent"};color:${gradeText(f)}">${Math.round(f*100)}%</td>`;
+  const frac=(exam,m,st)=>{ if(st.track==="Final book"){ const id=fullRow(exam,m).ID; return isNP(id,st.code)?null:valueOf(id,st.col)?1:0; }
+    const ch=chaptersOf(exam,m,subj).filter(r=>!isNP(r.ID,st.code)); if(!ch.length) return null; return ch.filter(r=>valueOf(r.ID,st.col)).length/ch.length; };
   const scope=`${S.lvlExam==="All"?"NEET and JEE":S.lvlExam}${subj?" · "+subj:""}`;
   return filterBar()+`<div class="stagekpis">
     <div class="kpi"><b>${list.length}</b><span>Modules · ${scope}</span></div>
@@ -432,7 +477,7 @@ function viewLevel(){
   <h2 class="sec">Chapters finished at each step${subj?` · ${subj}`:""}</h2>
   <div class="legend">${gradeLegend()}</div>
   <div class="heatwrap"><table class="heat"><thead>
-    <tr class="grp"><th class="lab"></th><th colspan="4">Theory</th><th colspan="6">Objective</th><th colspan="3">Full book</th></tr>
+    <tr class="grp"><th class="lab"></th><th colspan="${STEPS.filter(x=>x.track==="Theory").length}">Theory</th><th colspan="${STEPS.filter(x=>x.track==="Objective").length}">Objective</th><th colspan="${FINAL_STEPS.length}">Full book</th></tr>
     <tr><th class="lab">Module</th>${STEPS.map(st=>`<th>${st.name==="Correction"?"Correction Incorporation":st.name}</th>`).join("")}</tr></thead><tbody>
     ${list.map(x=>`<tr><td class="lab"><b>${x.exam}</b> Module ${x.m}</td>${STEPS.map(st=>heatCell(frac(x.exam,x.m,st))).join("")}</tr>`).join("")}
   </tbody></table></div>`:`<div class="empty">No modules for this exam and subject.</div>`}
@@ -441,7 +486,7 @@ function viewLevel(){
 
 /* ---------- My department ---------- */
 const DEPTS=[...ALL_SUBJECTS,"DTP"];
-const DTP_CODES=["T4","O6"];
+const DTP_CODES=["T4","OQ","O6"];
 function deptCells(dept){
   const out=[];
   for(const r of S.meta){ if(r.Subject==="All subjects") continue;
@@ -459,33 +504,34 @@ function viewDept(){
   const dept=S.dept||defaultDept();
   const cells=deptCells(dept);
   let done=0,late=0,soon=0,now=0; const owners={};
-  for(const x of cells){ const st=stepState(x.r.ID,x.code), o=S.plan[x.r.ID]?.[x.code]?.[1]||"—";
+  for(const x of cells.filter(x=>!isNP(x.r.ID,x.code))){ const st=stepState(x.r.ID,x.code), o=S.plan[x.r.ID]?.[x.code]?.[1]||"—";
     owners[o]=owners[o]||{p:0,l:0,d:0}; if(st==="done"){done++;owners[o].d++;} else { owners[o].p++; if(isLate(x.r.ID,x.code)){late++;owners[o].l++;} else if(st==="soon")soon++; if(st==="hold")now++; } }
-  const pct=cells.length?Math.round(done*100/cells.length):0;
+  const live=cells.filter(x=>!isNP(x.r.ID,x.code)); const pct=live.length?Math.round(done*100/live.length):0;
   // module grid
   const mods=[]; for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]){ const ch=chaptersOf(exam,m,dept==="DTP"?null:dept); if(ch.length) mods.push({exam,m,ch}); }
   const cols = dept==="DTP" ? ALL_SUBJECTS.flatMap(sb=>DTP_CODES.map(c=>({sb,code:c}))) : CHAP_STEPS.map(s=>({sb:null,code:s.code}));
-  const cellHtml=(md,col)=>{ const rows=col.sb?md.ch.filter(r=>r.Subject===col.sb):md.ch; if(!rows.length) return `<td class="na">–</td>`;
+  const cellHtml=(md,col)=>{ const all=col.sb?md.ch.filter(r=>r.Subject===col.sb):md.ch; if(!all.length) return `<td class="na">–</td>`;
+    const rows=all.filter(r=>!isNP(r.ID,col.code)); if(!rows.length) return `<td class="npc">Not planned</td>`;
     const d=rows.filter(r=>valueOf(r.ID,BY[col.code].col)).length, f=d/rows.length, lt=rows.some(r=>isLate(r.ID,col.code));
     return `<td style="background:${f>0?grade(f):"transparent"};color:${gradeText(f)}" class="${lt&&f<1?"lt":""}" title="${d} of ${rows.length} chapters done${lt?" · overdue":""}">${d}/${rows.length}</td>`; };
   const head = dept==="DTP"
-    ? `<tr class="grp"><th class="lab"></th>${ALL_SUBJECTS.map(sb=>`<th colspan="2">${sb}</th>`).join("")}<th></th></tr><tr><th class="lab">Module</th>${cols.map(c=>`<th>${BY[c.code].name}</th>`).join("")}<th>Done</th></tr>`
-    : `<tr class="grp"><th class="lab"></th><th colspan="4">Theory</th><th colspan="6">Objective</th><th></th></tr><tr><th class="lab">Module</th>${cols.map(c=>`<th>${c.code==="T3"||c.code==="O3"?"Correction Incorporation":BY[c.code].name}</th>`).join("")}<th>Done</th></tr>`;
-  const modPct=md=>{ const cs=cols.flatMap(c=>(c.sb?md.ch.filter(r=>r.Subject===c.sb):md.ch).map(r=>[r.ID,c.code])); const d=cs.filter(([id,c])=>valueOf(id,BY[c].col)).length; return cs.length?Math.round(d*100/cs.length):0; };
+    ? `<tr class="grp"><th class="lab"></th>${ALL_SUBJECTS.map(sb=>`<th colspan="${DTP_CODES.length}">${sb}</th>`).join("")}<th></th></tr><tr><th class="lab">Module</th>${cols.map(c=>`<th>${BY[c.code].name}</th>`).join("")}<th>Done</th></tr>`
+    : `<tr class="grp"><th class="lab"></th><th colspan="${STEPS.filter(x=>x.track==="Theory").length}">Theory</th><th colspan="${STEPS.filter(x=>x.track==="Objective").length}">Objective</th><th></th></tr><tr><th class="lab">Module</th>${cols.map(c=>`<th>${c.code==="T3"||c.code==="O3"?"Correction Incorporation":BY[c.code].name}</th>`).join("")}<th>Done</th></tr>`;
+  const modPct=md=>{ const cs=cols.flatMap(c=>(c.sb?md.ch.filter(r=>r.Subject===c.sb):md.ch).map(r=>[r.ID,c.code])).filter(([id,c])=>!isNP(id,c)); const d=cs.filter(([id,c])=>valueOf(id,BY[c].col)).length; return cs.length?Math.round(d*100/cs.length):0; };
   // pending list
-  const pend=cells.filter(x=>stepState(x.r.ID,x.code)!=="done").map(x=>({...x,plan:S.plan[x.r.ID]?.[x.code]?.[0]||"",owner:S.plan[x.r.ID]?.[x.code]?.[1]||"",st:stepState(x.r.ID,x.code),late:isLate(x.r.ID,x.code)}));
+  const pend=live.filter(x=>stepState(x.r.ID,x.code)!=="done").map(x=>({...x,plan:S.plan[x.r.ID]?.[x.code]?.[0]||"",owner:S.plan[x.r.ID]?.[x.code]?.[1]||"",st:stepState(x.r.ID,x.code),late:isLate(x.r.ID,x.code)}));
   const f=S.deptFilter||"late";
   let show=f==="late"?pend.filter(x=>x.late):f==="soon"?pend.filter(x=>!x.late&&x.st==="soon"):f==="now"?pend.filter(x=>x.st==="hold"):pend;
   show.sort((a,b)=>a.plan.localeCompare(b.plan)||a.r.ID.localeCompare(b.r.ID)||a.code.localeCompare(b.code));
   const badge=x=>x.late?`<span class="pill p-late">Overdue</span>`:x.st==="hold"?`<span class="pill p-hold">In progress</span>`:x.st==="soon"?`<span class="pill p-soon">Due soon</span>`:`<span class="pill p-idle">Upcoming</span>`;
   return `<div class="pick"><div><span class="lbl">Department</span><span class="seg">${DEPTS.map(d=>`<button data-dept="${d}" class="${dept===d?"on":""}">${d==="DTP"?"DTP team":d}</button>`).join("")}</span></div>
-    <span class="muted" style="font-size:12.5px">${dept==="DTP"?"Final Setting and Print Ready, all subjects":`${dept} chapters, all 10 chapter steps`}</span></div>
+    <span class="muted" style="font-size:12.5px">${dept==="DTP"?"Final Setting, QR Code Placement and Print Ready, all subjects":`${dept} chapters, all ${CHAP_STEPS.length} chapter steps`}</span></div>
   <div class="overall five">
-    <div class="kpi"><b style="color:${pct?grade(pct/100):"inherit"}">${pct}%</b><span>Steps done (${done} of ${cells.length})</span><div class="mbar"><i style="width:${pct}%;background:${grade(pct/100)}"></i></div></div>
+    <div class="kpi"><b style="color:${pct?grade(pct/100):"inherit"}">${pct}%</b><span>Steps done (${done} of ${live.length})</span><div class="mbar"><i style="width:${pct}%;background:${grade(pct/100)}"></i></div></div>
     <div class="kpi"><b style="color:var(--late)">${late}</b><span>Overdue</span></div>
     <div class="kpi"><b style="color:var(--soon)">${soon}</b><span>Due in next 2 days</span></div>
     <div class="kpi"><b style="color:#2563eb">${now}</b><span>In progress now</span></div>
-    <div class="kpi"><b>${cells.length-done}</b><span>Pending</span></div></div>
+    <div class="kpi"><b>${live.length-done}</b><span>Pending</span></div></div>
   <div class="deptgrid">
     <div><h2 class="sec">Progress by module</h2>
       <div class="heatwrap"><table class="heat dept"><thead>${head}</thead><tbody>
@@ -500,16 +546,17 @@ function viewDept(){
   <div class="pick"><span class="seg">${[["late",`Overdue (${pend.filter(x=>x.late).length})`],["soon","Due in next 2 days"],["now","In progress"],["all","All pending"]].map(([v,l])=>`<button data-dfilter="${v}" class="${f===v?"on":""}">${l}</button>`).join("")}</span></div>
   ${show.length?`<table><thead><tr><th>Due</th><th>Book</th><th>Chapter</th><th>Step</th><th>Owner</th><th>Status</th><th>${isViewer()?"":"Mark done"}</th></tr></thead><tbody>
   ${show.slice(0,200).map(x=>{const s=BY[x.code]; return `<tr><td>${fmt(x.plan)}</td><td>${x.r.Exam} M${x.r.Module}${dept==="DTP"?" · "+esc(x.r.Subject):""}</td><td>${esc(x.r.Chapter)}</td><td>${s.track} · ${s.name}</td><td>${esc(x.owner)}</td><td>${badge(x)}</td>
-    <td>${canEditC(x.r.ID,BY[x.code].col)?`<div class="act"><input type="date" value="${S.today}" id="d_${x.r.ID}_${x.code}"><button class="btn" data-done="${x.r.ID}|${x.code}">Done</button></div>`:`<span class="muted">—</span>`}${S.rowMsg[x.r.ID+x.code]||""}</td></tr>`;}).join("")}
+    <td>${canEditC(x.r.ID,BY[x.code].col)?`<div class="act"><input type="date" max="${S.today}" value="${S.today}" id="d_${x.r.ID}_${x.code}"><button class="btn" data-done="${x.r.ID}|${x.code}">Done</button></div>`:`<span class="muted">—</span>`}${S.rowMsg[x.r.ID+x.code]||""}</td></tr>`;}).join("")}
   </tbody></table>${show.length>200?`<p class="muted">Showing the first 200 of ${show.length}.</p>`:""}`:`<div class="empty">Nothing here.</div>`}`;
 }
 
 function stepBox(id,code){
   const s=BY[code], v=valueOf(id,s.col), st=stepState(id,code), p=S.plan[id]?.[code]||[];
+  if(st==="np") return `<div class="step s-np"><div class="n"><span>${s.name}</span></div><div class="pl">Not planned</div></div>`;
   return `<div class="step s-${st}">
     <div class="n"><span>${s.name}</span>${st==="hold"?`<span class="pill p-hold">Now</span>`:""}</div>
     <div class="o" title="${esc(p[1])}">${esc(p[1]||"")}</div>
-    <div class="row">${canEditC(id,s.col)?`<input type="date" value="${v}" data-id="${id}" data-col="${esc(s.col)}"><button class="tdy" data-id="${id}" data-col="${esc(s.col)}" title="Set to today">Today</button>`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}</div>
+    <div class="row">${canEditC(id,s.col)?`<input type="date" max="${S.today}" value="${v}" data-id="${id}" data-col="${esc(s.col)}"><button class="tdy" data-id="${id}" data-col="${esc(s.col)}" title="Set to today">Today</button>`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}</div>
     <div class="pl ${isLate(id,code)?"late":""}">${v?"Done":st==="hold"?"In progress":"Plan "+fmt(p[0])}${isLate(id,code)?" · overdue":""}</div>
   </div>`;
 }
@@ -523,32 +570,39 @@ function viewUpdate(){
   const subj=SUBJECTS[S.exam].includes(S.subject)?S.subject:"Physics";
   const pick=`<div class="pick">
     <div><span class="lbl">Exam</span><span class="seg">${["NEET","JEE"].map(e=>`<button data-exam="${e}" class="${S.exam===e?"on":""}">${e}</button>`).join("")}</span></div>
-    <div><span class="lbl">Module</span><span class="seg">${[1,2,3,4,5,6].map(m=>`<button data-mod="${m}" class="${S.module===m?"on":""}">${m}</button>`).join("")}</span></div>
+    <div><span class="lbl">Modules</span><span class="seg">${[1,2,3,4,5,6].map(m=>`<button data-mod="${m}" class="${S.mods.includes(m)?"on":""}" title="Click to add or remove; double-click to show only this module">${m}</button>`).join("")}<button data-mod="all" class="${S.mods.length===6?"on":""}">All</button></span></div>
     <div><span class="lbl">Subject</span><span class="seg">${SUBJECTS[S.exam].map(x=>`<button data-subj="${x}" class="subj ${subj===x?"on":""}">${x==="All subjects"?"Full book":x}<small>${subjPct(x)}%</small></button>`).join("")}</span></div>
     ${subj!=="All subjects"?`<span class="seg viewtog">${[["grid","Grid"],["cards","Cards"]].map(([k,l])=>`<button data-layout="${k}" class="${layout()===k?"on":""}">${l}</button>`).join("")}</span>`:""}
   </div>`;
   if(subj==="All subjects"){
-    const fb=fullRow(S.exam,S.module), ch=chaptersOf(S.exam,S.module);
-    const pending=ch.filter(r=>CHAP_STEPS.some(s=>!valueOf(r.ID,s.col))).length;
-    return pick+`<div class="chap ${S.edits[fb.ID]?"dirty":""}"><h3>${S.exam} Module ${S.module} · Full book <span class="muted">${pending?`${pending} of ${ch.length} chapters still in progress`:"All chapters finished"}</span></h3>
+    return pick+selMods().map(m=>{ const fb=fullRow(S.exam,m), ch=chaptersOf(S.exam,m);
+    const pending=ch.filter(r=>CHAP_STEPS.some(s=>!dn(r.ID,s.col))).length;
+    return `<div class="chap ${S.edits[fb.ID]?"dirty":""}"><h3>${S.exam} Module ${m} · Full book <span class="muted">CRC ${fmt(S.data.signoff[S.exam+"|"+m])} · ${pending?`${pending} of ${ch.length} chapters still in progress`:"All chapters finished"}</span></h3>
       <div class="track"><span>Final book</span><div class="steps">${FINAL_STEPS.map(s=>stepBox(fb.ID,s.code)).join("")}</div></div>
-      ${holdSel(fb.ID,FINAL_STEPS)}</div>`;
+      ${holdSel(fb.ID,FINAL_STEPS)}</div>`; }).join("");
   }
-  const rows=S.meta.filter(r=>r.Exam===S.exam&&r.Module===S.module&&r.Subject===subj);
-  if(!rows.length) return pick+`<div class="empty">No chapters for this subject in this module.</div>`;
+  const rows=updRows(subj);
+  if(!rows.length) return pick+`<div class="empty">No chapters for this subject in the selected modules.</div>`;
   if(layout()==="grid") return pick+gridView(rows);
-  return pick+rows.map(r=>{
-    const left=CHAP_STEPS.filter(s=>!valueOf(r.ID,s.col)).length, by=S.rows[r.ID]?.by;
-    return `<div class="chap ${S.edits[r.ID]?"dirty":""}"><h3>${esc(r.Chapter)} <span class="muted">${left?`${left} of 10 steps left`:"All steps done"}${by?` · last saved by ${esc(by)}, ${esc(S.rows[r.ID].at)}`:""}</span></h3>
+  let lastM=null;
+  return pick+rows.map(r=>{ const hdr=S.mods.length>1&&r.Module!==lastM?`<h2 class="modhead">${S.exam} Module ${r.Module} <span class="muted">CRC ${fmt(S.data.signoff[S.exam+"|"+r.Module])}</span></h2>`:""; lastM=r.Module;
+    return hdr+cardOf(r); }).join("");
+}
+const selMods=()=>[...S.mods].sort((a,b)=>a-b);
+const updRows=subj=>S.meta.filter(r=>r.Exam===S.exam&&S.mods.includes(r.Module)&&r.Subject===subj).sort((a,b)=>a.Module-b.Module);
+function cardOf(r){
+  {
+    const left=CHAP_STEPS.filter(s=>!dn(r.ID,s.col)).length, tot=CHAP_STEPS.filter(s=>!isNP(r.ID,s.code)).length;
+    return `<div class="chap ${S.edits[r.ID]?"dirty":""}"><h3>${esc(r.Chapter)} <span class="muted">${left?`${left} of ${tot} steps left`:"All steps done"}</span></h3>
       ${["Theory","Objective"].map(t=>`<div class="track"><span>${t}</span><div class="steps">${CHAP_STEPS.filter(s=>s.track===t).map(s=>stepBox(r.ID,s.code)).join("")}</div></div>`).join("")}
       ${holdSel(r.ID,CHAP_STEPS)}</div>`;
-  }).join("");
+  }
 }
 
 function subjPct(x){
-  if(x==="All subjects"){ const fb=fullRow(S.exam,S.module); return Math.round(FINAL_STEPS.filter(s=>valueOf(fb.ID,s.col)).length*100/3); }
-  const rows=S.meta.filter(r=>r.Exam===S.exam&&r.Module===S.module&&r.Subject===x); if(!rows.length) return 0;
-  return Math.round(rows.reduce((a,r)=>a+CHAP_STEPS.filter(s=>valueOf(r.ID,s.col)).length,0)*100/(rows.length*10));
+  if(x==="All subjects"){ const ids=selMods().map(m=>fullRow(S.exam,m).ID), cs=ids.flatMap(id=>FINAL_STEPS.filter(s=>!isNP(id,s.code)).map(s=>[id,s.col])); return cs.length?Math.round(cs.filter(([id,c])=>valueOf(id,c)).length*100/cs.length):100; }
+  const rows=updRows(x); if(!rows.length) return 0;
+  const cs=rows.flatMap(r=>CHAP_STEPS.filter(s=>!isNP(r.ID,s.code)).map(s=>[r.ID,s.col])); return cs.length?Math.round(cs.filter(([id,c])=>valueOf(id,c)).length*100/cs.length):100;
 }
 function layout(){ return S.layoutPick || (innerWidth<900?"cards":"grid"); }
 function gridView(rows){
@@ -556,14 +610,16 @@ function gridView(rows){
   const head=st=>{ const own=[...new Set(rows.map(r=>S.plan[r.ID]?.[st.code]?.[1]).filter(Boolean))].join(", ");
     return `<th>${st.name}<span class="sub">${esc(own)}</span>${rows.some(r=>canEditC(r.ID,st.col))?`<button class="colbtn" data-colfill="${esc(st.col)}" title="Set today on every empty ${st.name} cell below">Today for all</button>`:""}</th>`; };
   const cell=(id,st)=>{ const v=valueOf(id,st.col), stt=stepState(id,st.code), p=S.plan[id]?.[st.code]||[];
+    if(stt==="np") return `<td class="c s-np" title="Not planned for this subject"><div class="npl">Not planned</div></td>`;
     const chg=S.edits[id] && st.col in S.edits[id];
-    return `<td class="c s-${stt} ${chg?"chg":""}" title="${esc(st.track+" · "+st.name+" · "+(p[1]||""))}">${canEditC(id,st.col)?`<input type="date" value="${v}" data-id="${id}" data-col="${esc(st.col)}">`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}
+    return `<td class="c s-${stt} ${chg?"chg":""}" title="${esc(st.track+" · "+st.name+" · "+(p[1]||""))}">${canEditC(id,st.col)?`<input type="date" max="${S.today}" value="${v}" data-id="${id}" data-col="${esc(st.col)}">`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}
       <div class="pl">${stt==="done"?"Done":stt==="hold"?"In progress"+(isLate(id,st.code)?" · late":""):"Plan "+fmt(p[0])+(stt==="late"?" · late":"")}</div></td>`; };
   return `<div class="gridwrap"><table class="grid"><thead>
     <tr class="grp"><th class="ch"></th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th></tr>
     <tr class="cols"><th class="ch">Chapter<span class="sub">and its current status</span></th>${th.map(head).join("")}${ob.map(head).join("")}</tr></thead><tbody>
-    ${rows.map(r=>{ const left=CHAP_STEPS.filter(s=>!valueOf(r.ID,s.col)).length, by=S.rows[r.ID]?.by;
-      return `<tr class="${S.edits[r.ID]?"dirty":""}"><td class="ch">${esc(r.Chapter)}<span class="sub">${left?left+" of 10 left":"All done ✓"}${by?` · ${esc(by)}`:""}</span><span class="cur"><select data-hold="${r.ID}" class="${holdOf(r.ID)?"set":""}" ${!CHAP_STEPS.some(st=>canEditC(r.ID,st.col))||(holdOf(r.ID)&&!canEditC(r.ID,holdOf(r.ID)))?"disabled":""}><option value="">Current status: not set</option>${CHAP_STEPS.filter(st=>canEditC(r.ID,st.col)||holdOf(r.ID)===st.col).map(st=>`<option value="${esc(st.col)}" ${holdOf(r.ID)===st.col?"selected":""}>Now: ${st.track} · ${st.name}</option>`).join("")}</select></span>${S.rowMsg[r.ID]?`<span class="sub">${S.rowMsg[r.ID]}</span>`:""}</td>
+    ${rows.map((r,ix)=>{ const left=CHAP_STEPS.filter(s=>!dn(r.ID,s.col)).length, tot=CHAP_STEPS.filter(s=>!isNP(r.ID,s.code)).length;
+      const grp=S.mods.length>1&&(ix===0||rows[ix-1].Module!==r.Module)?`<tr class="modrow"><td class="ch" colspan="1"><b>${S.exam} Module ${r.Module}</b><span class="sub">CRC ${fmt(S.data.signoff[S.exam+"|"+r.Module])}</span></td><td colspan="${CHAP_STEPS.length}"></td></tr>`:"";
+      return grp+`<tr class="${S.edits[r.ID]?"dirty":""}"><td class="ch">${esc(r.Chapter)}<span class="sub">${left?left+" of "+tot+" left":"All done ✓"}</span><span class="cur"><select data-hold="${r.ID}" class="${holdOf(r.ID)?"set":""}" ${!CHAP_STEPS.some(st=>canEditC(r.ID,st.col))||(holdOf(r.ID)&&!canEditC(r.ID,holdOf(r.ID)))?"disabled":""}><option value="">Current status: not set</option>${CHAP_STEPS.filter(st=>canEditC(r.ID,st.col)||holdOf(r.ID)===st.col).map(st=>`<option value="${esc(st.col)}" ${holdOf(r.ID)===st.col?"selected":""}>Now: ${st.track} · ${st.name}</option>`).join("")}</select></span>${S.rowMsg[r.ID]?`<span class="sub">${S.rowMsg[r.ID]}</span>`:""}</td>
         ${CHAP_STEPS.map(st=>cell(r.ID,st)).join("")}</tr>`; }).join("")}
   </tbody></table></div>
   <p class="muted" style="font-size:12px;margin-top:8px">${S.role==="admin"?"":"Greyed-out cells belong to other teams and can't be changed with your login. "}Type or pick a date in any cell, or use <b>Today for all</b> to fill a whole step. Changed cells get a purple outline; press <b>Save</b> at the bottom.</p>`;
@@ -592,7 +648,7 @@ function viewActivity(){
     <button class="iconbtn2" id="logref">↻ Refresh</button></div>
   ${list.length?`<table class="logt"><thead><tr><th>When</th><th>Who</th><th>Book</th><th>Chapter</th><th>What changed</th></tr></thead><tbody>
     ${list.slice(0,500).map(x=>`<tr><td class="nw">${esc(x.when.slice(8,10))} ${MON[+x.when.slice(5,7)-1]||""} · ${esc(x.when.slice(11,16))}</td><td>${esc(x.by)}</td>
-      <td class="nw">${esc(x.exam)} M${esc(x.module)} · ${x.subject==="All subjects"?"Full book":esc(x.subject)}</td><td>${esc(x.chapter)}</td>
+      <td class="nw">${esc(x.exam)}${x.module?" M"+esc(x.module):""} · ${x.subject==="All subjects"?"Full book":esc(x.subject)}</td><td>${esc(x.chapter)}</td>
       <td>${esc(x.changes).split("; ").join("<br>")}</td></tr>`).join("")}</tbody></table>
     ${list.length>500?`<p class="muted">Showing the latest 500 of ${list.length}. Download the CSV for all of them.</p>`:""}`
   :`<div class="empty">${S.log.length?"No saves match these filters.":"No saves yet. Every save on this site is recorded here, with who, when and what changed."}</div>`}
@@ -604,12 +660,86 @@ function downloadLog(){
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"})); a.download="ranker-tracker-activity-log.csv"; a.click();
 }
 
+function viewOwners(){
+  const SUBJ_ORDER=["Physics","Chemistry","Biology","Mathematics","All subjects"];
+  const byKey=Object.fromEntries(S.owners.map(o=>[o.key,o]));
+  const names=[...new Set([...S.people, ...Object.values(S.ownEdits)])].filter(Boolean).sort();
+  const nEd=Object.keys(S.ownEdits).length+Object.keys(S.npEdits).length;
+  const cell=(o,exam)=>{ if(o[exam]===null||o[exam]===undefined) return `<td class="na">–</td>`;
+    const k=o.key+"|"+exam, v=k in S.ownEdits?S.ownEdits[k]:o[exam];
+    const np=k in S.npEdits?S.npEdits[k]:!!S.notplanned[k];
+    return `<td class="${np?"isnp":""}"><input class="own ${k in S.ownEdits?"chg":""}" list="peoplelist" data-ok="${esc(k)}" value="${esc(v)}" ${S.ownersWritable&&!np?"":"disabled"}>
+      <label class="npbox ${k in S.npEdits?"chg":""}"><input type="checkbox" data-np="${esc(k)}" ${np?"checked":""} ${S.ownersWritable?"":"disabled"}> Not planned</label></td>`; };
+  const steps=sub=>(sub==="All subjects"?FINAL_STEPS:CHAP_STEPS);
+  return `<div class="ownhead"><div><h2 class="sec" style="margin-top:0">Step owners and steps not planned</h2>
+      <p class="muted" style="margin:0">Change a name, or tick <b>Not planned</b> for a step a subject doesn't need (for example CMS Corrections for Biology), then press <b>Save</b>. Not-planned steps are left out of progress, overdue counts and task lists, and nobody can enter dates for them. Changes are recorded in Activity.</p></div>
+      <div class="ownact">${nEd?`<span class="muted">${nEd} ${nEd===1?"change":"changes"}</span><button class="iconbtn2" id="owndiscard">Discard</button>`:""}<button class="btn" id="ownsave" ${!nEd||S.ownBusy?"disabled":""}>${S.ownBusy?"Saving…":"Save"}</button></div></div>
+    ${S.ownersWritable?"":`<div class="err">Owner changes can't be saved yet: add DATABASE_URL (or FLOW_OWNERS_URL) in Render.</div>`}
+    <datalist id="peoplelist">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+    <div class="owngrid">${SUBJ_ORDER.map(sub=>`<div class="owncard"><h3>${sub==="All subjects"?"Full book (all subjects)":sub}</h3>
+      <table class="owntab"><thead><tr><th>Step</th><th>NEET owner</th><th>JEE owner</th></tr></thead><tbody>
+      ${steps(sub).map(st=>{const o=byKey[sub+"|"+st.code]; if(!o) return ""; return `<tr><td class="stp">${st.track==="Final book"?"":`<span class="muted">${st.track} ·</span> `}${st.name==="Correction"?"Correction Incorporation":st.name}</td>${cell(o,"NEET")}${cell(o,"JEE")}</tr>`;}).join("")}
+      </tbody></table></div>`).join("")}</div>
+    <p class="muted" style="font-size:12px">A personal login can always change the steps its person owns, so changing an owner here also changes what that login may edit.${S.data.mode==="excel"?"":" Owner changes are kept with the saved dates and copied into Excel's Setup tab when Excel is connected."}</p>`;
+}
+async function saveOwners(){
+  const changes=Object.entries(S.ownEdits).map(([k,v])=>{ const [subject,code,exam]=k.split("|"); return {subject,code,exam,owner:v.trim()}; });
+  const npc=Object.entries(S.npEdits).map(([k,v])=>{ const [subject,code,exam]=k.split("|"); return {subject,code,exam,notPlanned:v}; });
+  if(changes.some(c=>!c.owner)){ toast("Every step needs an owner's name.",true); return; }
+  S.ownBusy=true; render(); let n=0;
+  try{ if(changes.length){ n+=(await api("/api/owners",{changes,by:S.me||"Admin"})).changed; S.ownEdits={}; }
+       if(npc.length){ n+=(await api("/api/notplanned",{changes:npc,by:S.me||"Admin"})).changed; S.npEdits={}; }
+       S.ownBusy=false; S.log=null; await load(true); toast(n?`Saved ${n} ${n===1?"change":"changes"}`:"No changes"); }
+  catch(e){ S.ownBusy=false; render(); toast(e.message,true); }
+}
+/* ---------- Plan dates (admin) ---------- */
+function basePlan(exam,m,code){ const id=code.startsWith("F")?fullRow(exam,m).ID:chaptersOf(exam,m)[0]?.ID; return id?(S.plan[id]?.[code]?.[0]||""):""; }
+function pdVal(exam,m,code){ const k=`${exam}|${m}|${code}`; return k in S.pdEdits?S.pdEdits[k]:basePlan(exam,m,code); }
+function pdChange(i){
+  const [exam,m,code]=i.dataset.pd.split("|"), v=i.value, k=i.dataset.pd;
+  if(!v){ render(); return; }
+  const old=pdVal(exam,+m,code);
+  const setK=(c,val)=>{ const kk=`${exam}|${m}|${c}`; if(val===basePlan(exam,+m,c)) delete S.pdEdits[kk]; else S.pdEdits[kk]=val; };
+  setK(code,v);
+  if(code==="F3" && old && v!==old && confirm(`Move every earlier step of ${exam} Module ${m} by the same number of days as the CRC date?`)){
+    const delta=Math.round((Date.parse(v)-Date.parse(old))/86400000);
+    for(const st of STEPS){ if(st.code==="F3") continue; const cur=pdVal(exam,+m,st.code); if(cur) setK(st.code,addDays(cur,delta)); }
+  }
+  const y=scrollY; render(); scrollTo(0,y);
+}
+const PD_ORDER=STEPS.filter(s=>s.code!=="F3");
+function viewPlanDates(){
+  const nEd=Object.keys(S.pdEdits).length;
+  const th=STEPS.filter(s=>s.track==="Theory"), ob=STEPS.filter(s=>s.track==="Objective");
+  const rows=[]; for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]) rows.push([exam,m]);
+  const cell=(exam,m,st)=>{ const k=`${exam}|${m}|${st.code}`, v=pdVal(exam,m,st.code);
+    const order=STEPS.filter(x=>x.track===st.track), i=order.indexOf(st), prev=i>0?pdVal(exam,m,order[i-1].code):"";
+    const warn=prev&&v&&v<prev;
+    return `<td class="${k in S.pdEdits?"chg":""} ${warn?"warn":""} ${st.code==="F3"?"crc":""}" ${warn?`title="Earlier than the step before it"`:""}><input type="date" data-pd="${k}" value="${v}" ${S.ownersWritable?"":"disabled"}></td>`; };
+  return `<div class="ownhead"><div><h2 class="sec" style="margin-top:0">Planned finish dates</h2>
+      <p class="muted" style="margin:0">Every chapter of a module shares these dates. Change a date and press <b>Save</b>. Changing a module's <b>CRC</b> (Ready for Publishing) date offers to move all its earlier steps by the same number of days. An orange cell is earlier than the step before it.</p></div>
+      <div class="ownact">${nEd?`<span class="muted">${nEd} ${nEd===1?"change":"changes"}</span><button class="iconbtn2" id="pddiscard">Discard</button>`:""}<button class="btn" id="pdsave" ${!nEd||S.pdBusy?"disabled":""}>${S.pdBusy?"Saving…":"Save"}</button></div></div>
+    ${S.ownersWritable?"":`<div class="err">Plan changes can't be saved yet: add DATABASE_URL in Render.</div>`}
+    <div class="gridwrap"><table class="grid pdgrid"><thead>
+      <tr class="grp"><th class="ch"></th><th class="crch">Final delivery</th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th><th colspan="${FINAL_STEPS.length-1}">Full book</th></tr>
+      <tr class="cols"><th class="ch">Module</th><th class="crch">CRC (Ready for Publishing)</th>${PD_ORDER.map(st=>`<th>${st.name==="Correction"?"Correction Incorporation":st.name}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map(([exam,m])=>`<tr><td class="ch"><b>${exam}</b> Module ${m}</td>${cell(exam,m,BY.F3)}${PD_ORDER.map(st=>cell(exam,m,st)).join("")}</tr>`).join("")}
+    </tbody></table></div>
+    <p class="muted" style="font-size:12px;margin-top:8px">Overdue counts, Due soon and the CRC dates across the site follow these dates. Changes are recorded in Activity.</p>`;
+}
+async function savePlanDates(){
+  const changes=Object.entries(S.pdEdits).map(([k,date])=>{ const [exam,module,code]=k.split("|"); return {exam,module:+module,code,date}; });
+  S.pdBusy=true; render();
+  try{ const r=await api("/api/plandates",{changes,by:S.me||"Admin"}); S.pdEdits={}; S.pdBusy=false; S.log=null; await load(true); toast(r.changed?`Saved ${r.changed} planned ${r.changed===1?"date":"dates"}`:"No changes"); }
+  catch(e){ S.pdBusy=false; render(); toast(e.message,true); }
+}
+
 function viewTasks(){
   if(!S.me) return `<div class="empty">Choose your name at the top to see the steps you own.</div>`;
   const list=[];
   for(const m of S.meta){ const p=S.plan[m.ID]||{};
     for(const [code,[plan,owner]] of Object.entries(p)){ if(owner!==S.me) continue;
-      const st=stepState(m.ID,code); list.push({m,code,plan,st,ready:st!=="done"&&prevDone(m.ID,code)}); } }
+      const st=stepState(m.ID,code); if(st==="np") continue; list.push({m,code,plan,st,ready:st!=="done"&&prevDone(m.ID,code)}); } }
   const pend=list.filter(x=>x.st!=="done");
   const k={pending:pend.length, late:pend.filter(x=>isLate(x.m.ID,x.code)).length, soon:pend.filter(x=>x.st==="soon").length, done:list.length-pend.length};
   let show = S.taskFilter==="late"?pend.filter(x=>isLate(x.m.ID,x.code)): S.taskFilter==="ready"?pend.filter(x=>x.ready): S.taskFilter==="done"?list.filter(x=>x.st==="done"):pend;
@@ -626,12 +756,13 @@ function viewTasks(){
       return `<tr><td>${fmt(x.plan)}</td><td>${x.m.Exam} M${x.m.Module} · ${x.m.Subject==="All subjects"?"Full book":esc(x.m.Subject)}</td>
       <td>${esc(x.m.Chapter)}</td><td>${s.track==="Final book"?"":s.track+" · "}${s.name}</td>
       <td><span class="pill ${badge[x.st][0]}">${badge[x.st][1]}</span> ${x.st!=="done"?(x.ready?`<span class="ready">Ready</span>`:`<span class="wait">Waiting on earlier step</span>`):""}</td>
-      <td>${x.st==="done"?fmt(v):canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
+      <td>${x.st==="done"?fmt(v):canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" max="${S.today}" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
   }</tbody></table>`:`<div class="empty">Nothing here. ${S.taskFilter==="pending"?"All your steps are done.":""}</div>`}`;
 }
 
 /* ---------- events ---------- */
 function setEdit(id,key,val){
+  if(key!=="hold" && val && val>S.today){ const y=scrollY; render(); scrollTo(0,y); toast(`${fmt(val)} is in the future. Only today or an earlier date can be entered.`,true); return; }
   const orig = key==="hold" ? (S.rows[id]?.hold||"") : (S.rows[id]?.[key]||"");
   S.edits[id]=S.edits[id]||{};
   if(val===orig) delete S.edits[id][key]; else S.edits[id][key]=val;
@@ -647,9 +778,14 @@ function bind(){
   document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{S.view=b.dataset.view; render(); scrollTo(0,0);});
   document.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{const [e,m,sb]=b.dataset.book.split("|");
     if(isViewer()){ S.view="level"; S.lvlExam=e; S.lvlSubj=sb||"All"; render(); scrollTo(0,0); return; }
-    S.exam=e; S.module=+m; S.subject=sb||"Physics"; S.view="update"; render(); scrollTo(0,0);});
+    S.exam=e; S.mods=[+m]; S.subject=sb||"Physics"; S.view="update"; render(); scrollTo(0,0);});
   document.querySelectorAll("[data-exam]").forEach(b=>b.onclick=()=>{S.exam=b.dataset.exam; if(!SUBJECTS[S.exam].includes(S.subject)) S.subject="Physics"; render();});
-  document.querySelectorAll("[data-mod]").forEach(b=>b.onclick=()=>{S.module=+b.dataset.mod; render();});
+  document.querySelectorAll("[data-mod]").forEach(b=>{
+    b.onclick=()=>{ const v=b.dataset.mod;
+      if(v==="all") S.mods=S.mods.length===6?[S.mods[0]||1]:[1,2,3,4,5,6];
+      else { const m=+v; S.mods=S.mods.includes(m)?(S.mods.length>1?S.mods.filter(x=>x!==m):S.mods):[...S.mods,m]; }
+      render(); };
+    if(b.dataset.mod!=="all") b.ondblclick=()=>{ S.mods=[+b.dataset.mod]; render(); }; });
   document.querySelectorAll("[data-subj]").forEach(b=>b.onclick=()=>{S.subject=b.dataset.subj; render();});
   document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{S.taskFilter=b.dataset.tf; render();});
   document.querySelectorAll("input[data-col]").forEach(i=>i.onchange=()=>setEdit(i.dataset.id,i.dataset.col,i.value));
@@ -664,10 +800,19 @@ function bind(){
   document.querySelectorAll("[data-logexam]").forEach(b=>b.onclick=()=>{S.logExam=b.dataset.logexam; render();});
   if($("#logcsv")) $("#logcsv").onclick=downloadLog;
   if($("#logref")) $("#logref").onclick=()=>{S.log=null; render();};
+  document.querySelectorAll("input[data-ok]").forEach(i=>i.onchange=()=>{ const k=i.dataset.ok, [sub,code,exam]=k.split("|");
+    const orig=(S.owners.find(o=>o.key===sub+"|"+code)||{})[exam]||""; const v=i.value.trim().replace(/\s+/g," ");
+    if(v===orig) delete S.ownEdits[k]; else S.ownEdits[k]=v; const y=scrollY; render(); scrollTo(0,y); });
+  if($("#ownsave")) $("#ownsave").onclick=saveOwners;
+  if($("#owndiscard")) $("#owndiscard").onclick=()=>{S.ownEdits={}; S.npEdits={}; render();};
+  document.querySelectorAll("input[data-np]").forEach(c=>c.onchange=()=>{ const k=c.dataset.np; if(c.checked===!!S.notplanned[k]) delete S.npEdits[k]; else S.npEdits[k]=c.checked; const y=scrollY; render(); scrollTo(0,y); });
+  document.querySelectorAll("input[data-pd]").forEach(i=>i.onchange=()=>pdChange(i));
+  if($("#pdsave")) $("#pdsave").onclick=savePlanDates;
+  if($("#pddiscard")) $("#pddiscard").onclick=()=>{S.pdEdits={}; render();};
   document.querySelectorAll("[data-layout]").forEach(b=>b.onclick=()=>{S.layoutPick=b.dataset.layout; render();});
   document.querySelectorAll("[data-colfill]").forEach(b=>b.onclick=()=>{
-    const col=b.dataset.colfill; const rows=S.meta.filter(r=>r.Exam===S.exam&&r.Module===S.module&&r.Subject===S.subject);
-    let n=0; for(const r of rows){ if(!valueOf(r.ID,col)&&canEditC(r.ID,col)){ S.edits[r.ID]=S.edits[r.ID]||{}; S.edits[r.ID][col]=S.today; n++; } }
+    const col=b.dataset.colfill; const rows=updRows(S.subject);
+    let n=0; for(const r of rows){ if(!valueOf(r.ID,col)&&!isNP(r.ID,COL2CODE[col])&&canEditC(r.ID,col)){ S.edits[r.ID]=S.edits[r.ID]||{}; S.edits[r.ID][col]=S.today; n++; } }
     const y=scrollY; render(); scrollTo(0,y); toast(n?`Set today on ${n} ${n===1?"chapter":"chapters"}. Press Save at the bottom.`:"Every chapter already has a date for this step.");});
   document.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>markDone(b));
   if($("#syncx")) $("#syncx").onclick=async()=>{ if(!confirm("Copy every date saved in the temporary database into the Excel file? Do this once, right after connecting the flows.")) return;
@@ -700,6 +845,7 @@ async function saveAll(){
 async function markDone(btn){
   if(needName()) return;
   const [id,code]=btn.dataset.done.split("|"), d=$(`#d_${id}_${code}`).value||S.today;
+  if(d>S.today){ toast(`${fmt(d)} is in the future. Only today or an earlier date can be entered.`,true); return; }
   btn.disabled=true; btn.textContent="Saving…";
   const p=rowPayload(id); p.values[BY[code].col]=d; p.changed=[BY[code].col]; p.holdChanged=false;
   if(p.hold===BY[code].col){ p.hold=""; p.holdChanged=true; }
