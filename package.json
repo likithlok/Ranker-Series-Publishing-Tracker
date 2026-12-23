@@ -4,7 +4,14 @@
   "private": true,
   "description": "Ranker Series Publishing Tracker website (reads and writes the SharePoint Excel through Power Automate)",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "pg": "^8.13.1" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "xlsx": "0.18.5"
+  }
 }

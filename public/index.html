@@ -199,6 +199,49 @@ input.own.chg{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
 .pdgrid td.crc input{font-weight:600}
 .pdgrid th.crch{background:#ece8fb !important;color:var(--brand)}
 
+/* tasks list */
+.tlbar{gap:10px 16px} .tlbar .sel{padding:5px 7px}
+.tlactions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 12px;font-size:13px}
+.tlactions .bulk{display:flex;align-items:center;gap:6px;background:var(--brand-soft);padding:5px 8px;border-radius:8px}
+.tlactions .iconbtn2.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.tlwrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table.tlt{border:0;border-radius:0;min-width:1200px} .tlt th{position:sticky;top:0;z-index:1}
+.tlt td{font-size:12.5px;vertical-align:top;padding:7px 8px} .tlt td.nw{white-space:nowrap}
+.tlt tr.rlate td.latec{color:var(--late);font-weight:600} .tlt tr.rdone td{background:#f7fcf9}
+.tlt .ow{font-weight:600;display:block} .tlt .chip{display:inline-flex;align-items:center;gap:3px;background:#e6eefe;color:#1d4ed8;border-radius:12px;padding:1px 4px 1px 8px;font-size:11.5px;margin:3px 3px 0 0}
+.tlt .chip .x{border:0;background:none;color:#1d4ed8;cursor:pointer;font-size:13px;line-height:1;padding:0 3px}
+.tlt .link{border:0;background:none;color:var(--brand);cursor:pointer;font-size:11.5px;padding:2px 0;font-weight:600}
+.tlt .reas{display:flex;gap:4px;margin-top:4px}
+.tlt input.cmt{width:100%;min-width:200px;border:1px solid transparent;border-radius:6px;padding:4px 6px;font-size:12.5px;background:transparent}
+.tlt input.cmt:hover,.tlt input.cmt:focus{border-color:var(--line);background:#fff;outline:0}
+.tlt input.tld{border:1px solid var(--line);border-radius:6px;padding:2px 3px;font-size:12px}
+.msgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;margin-bottom:10px}
+.msg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.msg .mh{display:flex;align-items:center;gap:8px;margin-bottom:6px} .msg .mh .btn,.msg .mh .nomail{margin-left:auto}
+.btn.teams{background:#5b5fc7;text-decoration:none;font-size:13px} .nomail{font-size:11.5px;color:var(--idle);border:1px dashed var(--line);border-radius:6px;padding:3px 7px}
+.teamsbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f0f0fb;border:1px solid #dcdcf5;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+.teamsbar .btn{background:#5b5fc7} .teamsbar .btn.alt{background:#fff;color:#5b5fc7;border:1px solid #5b5fc7} .tlogo{background:#5b5fc7;color:#fff;font-weight:800;border-radius:6px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}
+.teamsbar .link{border:0;background:none;color:var(--brand);font-weight:600;cursor:pointer}
+.msg textarea{width:100%;height:150px;border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.45 Inter,sans-serif;resize:vertical;background:#fafbfd}
+/* projection */
+.chartbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+svg.bc{width:100%;height:auto;font:11px Inter,sans-serif;fill:var(--sub)}
+.bc-grid{stroke:#eef0f4} .bc-today{stroke:var(--brand);stroke-width:1.5;stroke-dasharray:3 3} .bc-crc{stroke:#1c2130;stroke-width:1;stroke-dasharray:5 3}
+.bc-plan{fill:none;stroke:#9aa3b5;stroke-width:2} .bc-act{fill:none;stroke:var(--brand);stroke-width:2.5} .bc-proj{fill:none;stroke:#e8590c;stroke-width:2.5;stroke-dasharray:6 5}
+.bc-dot{fill:#e8590c} .bc-lab{fill:var(--ink);font-weight:600} .bc-lab.late{fill:#c2410c} .bc-lab.ok{fill:#1f7a4d} .bc-lab.done{fill:var(--done)}
+.tl-name{fill:var(--ink);font-weight:600;font-size:11.5px} .tl-bar.ok{fill:#6cc070} .tl-bar.late{fill:#e8590c} .tl-crc{stroke:#1c2130;stroke-width:3}
+table.pjt td,table.pjt th{font-size:12.5px;padding:7px 10px}
+
+.emailgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px 18px}
+.emailgrid .em{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:8px;font-size:12.5px} .emailgrid .em span{font-weight:600}
+
+.pdc{display:flex;align-items:center;gap:2px} .pdc input{flex:1;min-width:0}
+.pdc .x{border:0;background:none;color:var(--sub);cursor:pointer;font-size:13px;padding:0 2px} .pdc .x:hover{color:var(--late)}
+.owndot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--brand);flex:none}
+.pdgrid td.pdone{background:var(--done-soft)}
+.pdt{display:flex;flex-direction:column;gap:3px;margin-top:6px} .pdt label{display:flex;justify-content:space-between;gap:6px;font-size:11px;font-weight:500;color:var(--sub)}
+.pdt input{border:1px solid var(--line);border-radius:5px;font-size:11px;padding:1px 2px;width:118px}
+
 /* roles */
 .rolebadge{background:#fff;color:var(--brand);border-radius:20px;padding:4px 10px;font-weight:700;font-size:12px;white-space:nowrap}
 .rolebadge.view{background:#fde68a;color:#7a5210}
@@ -292,7 +335,7 @@ const CHAP_STEPS = STEPS.filter(s=>s.track!=="Final book"), FINAL_STEPS = STEPS.
 const SUBJECTS = {NEET:["Physics","Chemistry","Biology","All subjects"], JEE:["Physics","Chemistry","Mathematics","All subjects"]};
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-const S = {view:"progress", ownEdits:{}, npEdits:{}, pdEdits:{}, ownBusy:false, pdBusy:false, log:null, logWho:"All", logExam:"All", logQ:"", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", mods:[1], subject:"Physics", me:localStorage.getItem("rs_me")||"",
+const S = {view:"progress", tasks:{}, emails:{}, emailEdits:{}, tl:{when:"due",owner:"All",exam:"All",subject:"All",module:"All",part:"All",q:"",from:"",to:"",sel:{},msgs:false,editKey:null}, pj:{window:"7",group:"modules"}, ownEdits:{}, npEdits:{}, pdEdits:{}, ownBusy:false, pdBusy:false, log:null, logWho:"All", logExam:"All", logQ:"", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", mods:[1], subject:"Physics", me:localStorage.getItem("rs_me")||"",
            data:null, edits:{}, rowMsg:{}, error:"", busy:false, taskFilter:"pending", loadedAt:null};
 const $ = s=>document.querySelector(s);
 const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -315,12 +358,13 @@ async function load(fresh){
     S.meta = j.meta; S.plan = j.plan; S.today = j.today;
     S.role=j.role||"admin"; S.roleLabel=j.roleLabel||"";
     S.metaById=Object.fromEntries(j.meta.map(r=>[r.ID,r]));
-    S.people = [...new Set(Object.values(j.plan).flatMap(p=>Object.values(p).map(x=>x[1])))].sort();
+    S.people = [...new Set([...Object.values(j.plan).flatMap(p=>Object.values(p).map(x=>x[1])), ...Object.values(j.tasks||{}).flatMap(t=>t.assignees||[])])].sort();
     if(S.role.startsWith("member:")){ S.me=S.role.slice(7); }
     else if(S.role.startsWith("dept:")){ const d=S.role.slice(5); S.people=[...new Set(deptCells(d).map(x=>S.plan[x.r.ID]?.[x.code]?.[1]).filter(Boolean))].sort(); if(!S.dept) S.dept=d; }
     if(S.me && !S.people.includes(S.me)) S.me="";
     if(isViewer() && ["update","tasks"].includes(S.view)) S.view="progress";
     if((S.view==="owners"||S.view==="plandates") && S.role!=="admin") S.view="progress";
+    S.tasks=j.tasks||{}; S.plandatesRaw=j.plandates||{}; S.baseDates=j.baseDates||{}; S.emails=j.people||{}; S.teamsReady=!!j.teamsReady; S.teamsDmReady=!!j.teamsDmReady;
     S.owners=j.owners||[]; S.ownersWritable=!!j.settingsWritable; S.notplanned=j.notplanned||{};
     render();
   }catch(e){ if(e.message!=="signin"){ S.error="Couldn't load the tracker: "+e.message; render(); } }
@@ -361,7 +405,7 @@ const DTP_COLS=["T Final Setting","O QR Placement","O Print Ready"];
 function canEditC(id,col){
   const r=S.role; if(isNP(id,COL2CODE[col])) return false; if(r==="admin") return true; if(!r||r==="view") return false;
   const m=S.metaById[id]; if(!m) return false;
-  if(r.startsWith("member:")){ const code=STEPS.find(x=>x.col===col)?.code; return S.plan[id]?.[code]?.[1]===r.slice(7); }
+  if(r.startsWith("member:")){ const code=STEPS.find(x=>x.col===col)?.code; return S.plan[id]?.[code]?.[1]===r.slice(7) || ((S.tasks[id+"|"+code]||{}).assignees||[]).includes(r.slice(7)); }
   if(m.Book) return false;
   const d=r.slice(5); if(d==="DTP") return DTP_COLS.includes(col);
   return m.Subject===d && CHAP_STEPS.some(x=>x.col===col);
@@ -439,10 +483,10 @@ function render(){
       </div>
     </div>
     <nav>
-      ${[["progress","Progress"],["level","Module level"],["dept",isViewer()?"Departments":"My department"],["update","Update dates"],["tasks","My tasks"],["activity","Activity"],["owners","Owners & steps"],["plandates","Plan dates"]].filter(([k])=>!(isViewer()&&(k==="update"||k==="tasks"))&&!((k==="owners"||k==="plandates")&&S.role!=="admin")).map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
+      ${[["progress","Progress"],["level","Module level"],["projection","Projection"],["dept",isViewer()?"Departments":"My department"],["update","Update dates"],["tasklist","Tasks"],["tasks","My tasks"],["activity","Activity"],["owners","Owners & steps"],["plandates","Plan dates"]].filter(([k])=>!(isViewer()&&(k==="update"||k==="tasks"))&&!((k==="owners"||k==="plandates")&&S.role!=="admin")).map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
     </nav>
   </header>
-  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="dept"?viewDept():S.view==="activity"?viewActivity():S.view==="owners"?viewOwners():S.view==="plandates"?viewPlanDates():S.view==="update"?viewUpdate():viewTasks()}</main>
+  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="projection"?viewProjection():S.view==="tasklist"?viewTaskList():S.view==="dept"?viewDept():S.view==="activity"?viewActivity():S.view==="owners"?viewOwners():S.view==="plandates"?viewPlanDates():S.view==="update"?viewUpdate():viewTasks()}</main>
   <div class="toast" id="toast"></div>
   <div class="savebar ${dirty&&!isViewer()?"show":""}"><div class="in">
     <span>${dirty} ${dirty===1?"chapter":"chapters"} changed</span>
@@ -787,7 +831,20 @@ function viewOwners(){
       <table class="owntab"><thead><tr><th>Step</th><th>NEET owner</th><th>JEE owner</th></tr></thead><tbody>
       ${steps(sub).map(st=>{const o=byKey[sub+"|"+st.code]; if(!o) return ""; return `<tr><td class="stp">${`<span class="muted">${st.track==="Final book"?"Book":st.track} ·</span> `}${st.name==="Correction"?"Correction Incorporation":st.name}</td>${cell(o,"NEET")}${cell(o,"JEE")}</tr>`;}).join("")}
       </tbody></table></div>`).join("")}</div>
+    ${emailCard()}
     <p class="muted" style="font-size:12px">A personal login can always change the steps its person owns, so changing an owner here also changes what that login may edit.${S.data.mode==="excel"?"":" Owner changes are kept with the saved dates and copied into Excel's Setup tab when Excel is connected."}</p>`;
+}
+function emailCard(){
+  const names=[...new Set([...S.people,...Object.keys(S.emails)])].sort(), ne=Object.keys(S.emailEdits).length;
+  return `<div class="owncard" id="emailcard" style="margin:4px 0 14px"><div class="ownhead" style="margin-bottom:8px"><div><h3 style="margin:0">Work emails, for Teams</h3>
+    <p class="muted" style="margin:2px 0 0;font-size:12.5px">Used for <b>Open in Teams</b> and to @mention people in the channel messages. Use the address they sign in to Teams with.</p></div>
+    <div class="ownact">${ne?`<span class="muted">${ne} ${ne===1?"change":"changes"}</span>`:""}<button class="btn" id="emailsave" ${ne?"":"disabled"}>Save emails</button></div></div>
+    <div class="emailgrid">${names.map(n=>{ const v=n in S.emailEdits?S.emailEdits[n]:(S.emails[n]||"");
+      return `<label class="em"><span>${esc(n)}</span><input type="email" data-email="${esc(n)}" value="${esc(v)}" placeholder="name@company.com" class="own ${n in S.emailEdits?"chg":""}"></label>`; }).join("")}</div></div>`;
+}
+async function saveEmails(){
+  const all={...S.emails}; for(const [n,v] of Object.entries(S.emailEdits)) all[n]=v.trim();
+  try{ await api("/api/people",{people:all,by:S.me||"Admin"}); S.emailEdits={}; S.log=null; await load(true); toast("Emails saved"); }catch(e){ toast(e.message,true); }
 }
 async function saveOwners(){
   const changes=Object.entries(S.ownEdits).map(([k,v])=>{ const [subject,code,exam]=k.split("|"); return {subject,code,exam,owner:v.trim()}; });
@@ -799,53 +856,340 @@ async function saveOwners(){
        S.ownBusy=false; S.log=null; await load(true); toast(n?`Saved ${n} ${n===1?"change":"changes"}`:"No changes"); }
   catch(e){ S.ownBusy=false; render(); toast(e.message,true); }
 }
-/* ---------- Plan dates (admin) ---------- */
-function basePlan(exam,m,code){ const id=BY[code].track==="Final book"?booksOf(exam,m)[0]?.ID:chaptersOf(exam,m)[0]?.ID; return id?(S.plan[id]?.[code]?.[0]||""):""; }
-function pdVal(exam,m,code){ const k=`${exam}|${m}|${code}`; return k in S.pdEdits?S.pdEdits[k]:basePlan(exam,m,code); }
+/* ---------- Plan dates (admin): module, subject or chapter level; the most specific date wins ---------- */
+const pdRaw=()=>S.plandatesRaw||{};
+function modDateC(e,m,code){ const o=pdRaw()[e+"|"+m]; return (o&&o[code])||((S.baseDates||{})[e+"|"+m]||{})[code]||""; }
+function subjDateC(e,m,sb,code){ const o=pdRaw()[e+"|"+m+"|"+sb]; return (o&&o[code])||modDateC(e,m,code); }
+function rowDateC(id,code){ const r=S.metaById[id], o=pdRaw()["ID:"+id]; return (o&&o[code])||subjDateC(r.Exam,r.Module,r.Subject,code); }
+function scopeDate(scope,code){ if(scope.startsWith("ID:")) return rowDateC(scope.slice(3),code); const [e,m,sb]=scope.split("|"); return sb?subjDateC(e,+m,sb,code):modDateC(e,+m,code); }
+function aboveDate(scope,code){ if(scope.startsWith("ID:")){ const r=S.metaById[scope.slice(3)]; return subjDateC(r.Exam,r.Module,r.Subject,code); } const [e,m,sb]=scope.split("|"); return sb?modDateC(e,+m,code):""; }
+const ownDate=(scope,code)=>!!((pdRaw()[scope]||{})[code]);
+function pdVal(scope,code){ const k=scope+"|"+code; if(k in S.pdEdits) return S.pdEdits[k]||aboveDate(scope,code); return scopeDate(scope,code); }
+function pdIsOwn(scope,code){ const k=scope+"|"+code; if(k in S.pdEdits) return !!S.pdEdits[k]; return ownDate(scope,code); }
+function pdSet(scope,code,val){ const k=scope+"|"+code; const cur=ownDate(scope,code)?pdRaw()[scope][code]:"";
+  if((val||"")===cur) delete S.pdEdits[k]; else S.pdEdits[k]=val||""; }
 function pdChange(i){
-  const [exam,m,code]=i.dataset.pd.split("|"), v=i.value, k=i.dataset.pd;
+  const k=i.dataset.pd, code=k.slice(k.lastIndexOf("|")+1), scope=k.slice(0,k.lastIndexOf("|")), v=i.value;
   if(!v){ render(); return; }
-  const old=pdVal(exam,+m,code);
-  const setK=(c,val)=>{ const kk=`${exam}|${m}|${c}`; if(val===basePlan(exam,+m,c)) delete S.pdEdits[kk]; else S.pdEdits[kk]=val; };
-  setK(code,v);
-  if(code==="F3" && old && v!==old && confirm(`Move every earlier step of ${exam} Module ${m} by the same number of days as the CRC date?`)){
+  const old=pdVal(scope,code); pdSet(scope,code,v);
+  if(S.pdLevel==="module" && code==="F3" && old && v!==old && confirm(`Move every earlier step of ${scope.replace("|"," Module ")} by the same number of days as the CRC date?`)){
     const delta=Math.round((Date.parse(v)-Date.parse(old))/86400000);
-    for(const st of STEPS){ if(st.code==="F3") continue; const cur=pdVal(exam,+m,st.code); if(cur) setK(st.code,addDays(cur,delta)); }
+    for(const st of STEPS){ if(st.code==="F3") continue; const cur=pdVal(scope,st.code); if(cur) pdSet(scope,st.code,addDays(cur,delta)); }
   }
   const y=scrollY; render(); scrollTo(0,y);
 }
+function pdTarget(i){   // "Theory target" / "Objective target": one date for every unfinished step of that part
+  const scope=i.dataset.pdt, part=i.dataset.part, v=i.value; if(!v) return;
+  const steps=STEPS.filter(x=>x.track===part);
+  const ids=scope.startsWith("ID:")?[scope.slice(3)]:(()=>{ const [e,m,sb]=scope.split("|"); return chaptersOf(e,+m,sb).map(r=>r.ID); })();
+  for(const st of steps){ if(ids.length&&ids.every(id=>valueOf(id,st.col)||isNP(id,st.code))) continue; pdSet(scope,st.code,v); }
+  const y=scrollY; render(); scrollTo(0,y); toast(`${part} target set to ${fmt(v)} for the unfinished steps. Press Save.`);
+}
+function pdClear(b){ const k=b.dataset.pdclear, code=k.slice(k.lastIndexOf("|")+1), scope=k.slice(0,k.lastIndexOf("|")); pdSet(scope,code,""); const y=scrollY; render(); scrollTo(0,y); }
 const PD_ORDER=STEPS.filter(s=>s.code!=="F3");
 function viewPlanDates(){
-  const nEd=Object.keys(S.pdEdits).length;
-  const th=STEPS.filter(s=>s.track==="Theory"), ob=STEPS.filter(s=>s.track==="Objective");
-  const rows=[]; for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]) rows.push([exam,m]);
-  const cell=(exam,m,st)=>{ const k=`${exam}|${m}|${st.code}`, v=pdVal(exam,m,st.code);
-    const order=STEPS.filter(x=>x.track===st.track), i=order.indexOf(st), prev=i>0?pdVal(exam,m,order[i-1].code):"";
-    const warn=prev&&v&&v<prev;
-    return `<td class="${k in S.pdEdits?"chg":""} ${warn?"warn":""} ${st.code==="F3"?"crc":""}" ${warn?`title="Earlier than the step before it"`:""}><input type="date" data-pd="${k}" value="${v}" ${S.ownersWritable?"":"disabled"}></td>`; };
-  return `<div class="ownhead"><div><h2 class="sec" style="margin-top:0">Planned finish dates</h2>
-      <p class="muted" style="margin:0">Every chapter of a module shares these dates. Change a date and press <b>Save</b>. Changing a module's <b>CRC</b> (Ready for Publishing) date offers to move all its earlier steps by the same number of days. An orange cell is earlier than the step before it.</p></div>
+  const lvl=S.pdLevel||"module", f=S.pdf||(S.pdf={exam:"NEET",subject:"Physics",mods:[1,2,3,4,5,6]}), nEd=Object.keys(S.pdEdits).length;
+  const levelBar=`<div class="pick"><div><span class="lbl">Level</span><span class="seg">${[["module","Module"],["subject","Subject"],["chapter","Chapter"]].map(([v,l])=>`<button data-pdlvl="${v}" class="${lvl===v?"on":""}">${l}</button>`).join("")}</span></div>
+    ${lvl!=="module"?`<div><span class="lbl">Exam</span><span class="seg">${["NEET","JEE"].map(e=>`<button data-pdexam="${e}" class="${f.exam===e?"on":""}">${e}</button>`).join("")}</span></div>
+    <div><span class="lbl">Subject</span><span class="seg">${BOOK_ORDER[f.exam].map(x=>`<button data-pdsubj="${x}" class="${f.subject===x?"on":""}">${x}</button>`).join("")}</span></div>`:""}
+    ${lvl==="chapter"?`<div><span class="lbl">Modules</span><span class="seg">${[1,2,3,4,5,6].map(m=>`<button data-pdmod="${m}" class="${f.mods.includes(m)?"on":""}">${m}</button>`).join("")}</span></div>`:""}</div>`;
+  const head=`<div class="ownhead"><div><h2 class="sec" style="margin-top:0">Planned finish dates</h2>
+      <p class="muted" style="margin:0">${lvl==="module"?"Dates for every chapter and book of a module. Changing a module's <b>CRC</b> offers to move all its earlier steps by the same number of days."
+        :lvl==="subject"?"Dates for one subject of a module. They replace the module's dates for that subject only."
+        :"Dates for single chapters. They replace the subject's and module's dates for that chapter only."}
+        ${lvl!=="module"?` Use <b>Theory target</b> / <b>Objective target</b> to give all unfinished steps of that part one date. A <span class="owndot"></span> marks a date set at this level; × removes it, so the level above applies again.`:""} An orange cell is earlier than the step before it.</p></div>
       <div class="ownact">${nEd?`<span class="muted">${nEd} ${nEd===1?"change":"changes"}</span><button class="iconbtn2" id="pddiscard">Discard</button>`:""}<button class="btn" id="pdsave" ${!nEd||S.pdBusy?"disabled":""}>${S.pdBusy?"Saving…":"Save"}</button></div></div>
-    ${S.ownersWritable?"":`<div class="err">Plan changes can't be saved yet: add DATABASE_URL in Render.</div>`}
-    <div class="gridwrap"><table class="grid pdgrid"><thead>
-      <tr class="grp"><th class="ch"></th><th class="crch">Final delivery</th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th><th colspan="${FINAL_STEPS.length-1}">Full book</th></tr>
-      <tr class="cols"><th class="ch">Module</th><th class="crch">CRC (Ready for Publishing)</th>${PD_ORDER.map(st=>`<th>${st.name==="Correction"?"Correction Incorporation":st.name}</th>`).join("")}</tr></thead><tbody>
-      ${rows.map(([exam,m])=>`<tr><td class="ch"><b>${exam}</b> Module ${m}</td>${cell(exam,m,BY.F3)}${PD_ORDER.map(st=>cell(exam,m,st)).join("")}</tr>`).join("")}
-    </tbody></table></div>
-    <p class="muted" style="font-size:12px;margin-top:8px">Overdue counts, Due soon and the CRC dates across the site follow these dates. Changes are recorded in Activity.</p>`;
+    ${S.ownersWritable?"":`<div class="err">Plan changes can't be saved yet: add DATABASE_URL in Render.</div>`}`;
+  const cell=(scope,st,idForDone)=>{ const k=`${scope}|${st.code}`, v=pdVal(scope,st.code), own=lvl!=="module"&&pdIsOwn(scope,st.code);
+    const order=STEPS.filter(x=>x.track===st.track), i=order.indexOf(st), prev=i>0?pdVal(scope,order[i-1].code):"", warn=prev&&v&&v<prev;
+    const done=idForDone&&valueOf(idForDone,st.col), np=idForDone&&isNP(idForDone,st.code);
+    if(np) return `<td class="s-np"><div class="npl">Not planned</div></td>`;
+    return `<td class="${k in S.pdEdits?"chg":""} ${warn?"warn":""} ${st.code==="F3"?"crc":""} ${done?"pdone":""}" title="${done?"Finished "+fmt(done):warn?"Earlier than the step before it":""}">
+      <div class="pdc">${own?`<span class="owndot" title="Set at this level"></span>`:""}<input type="date" data-pd="${k}" value="${v}" ${S.ownersWritable?"":"disabled"}>${own?`<button class="x" data-pdclear="${k}" title="Remove this level's date">×</button>`:""}</div></td>`; };
+  const targets=scope=>`<div class="pdt"><label>Theory target <input type="date" data-pdt="${scope}" data-part="Theory"></label><label>Objective target <input type="date" data-pdt="${scope}" data-part="Objective"></label></div>`;
+  let table="";
+  if(lvl==="module"){
+    const th=STEPS.filter(s=>s.track==="Theory"), ob=STEPS.filter(s=>s.track==="Objective");
+    const rows=[]; for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]) rows.push([exam,m]);
+    table=`<table class="grid pdgrid"><thead>
+      <tr class="grp"><th class="ch"></th><th class="crch">Final delivery</th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th><th colspan="${FINAL_STEPS.length-1}">Book</th></tr>
+      <tr class="cols"><th class="ch">Module</th><th class="crch">CRC (Ready for Publishing)</th>${PD_ORDER.map(st=>`<th>${msName(st)}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map(([exam,m])=>`<tr><td class="ch"><b>${exam}</b> Module ${m}</td>${cell(exam+"|"+m,BY.F3)}${PD_ORDER.map(st=>cell(exam+"|"+m,st)).join("")}</tr>`).join("")}</tbody></table>`;
+  } else {
+    const cols=lvl==="subject"?STEPS:CHAP_STEPS, th=cols.filter(s=>s.track==="Theory"), ob=cols.filter(s=>s.track==="Objective"), bk=cols.filter(s=>s.track==="Final book");
+    const rows=lvl==="subject"?[1,2,3,4,5,6].map(m=>({scope:`${f.exam}|${m}|${f.subject}`,label:`<b>${f.exam}</b> Module ${m} · ${f.subject}`,id:null}))
+      :S.meta.filter(r=>!r.Book&&r.Exam===f.exam&&r.Subject===f.subject&&f.mods.includes(r.Module)).sort((a,b)=>a.Module-b.Module).map(r=>({scope:"ID:"+r.ID,label:`${esc(r.Chapter)}<span class="sub">Module ${r.Module}</span>`,id:r.ID}));
+    table=`<table class="grid pdgrid"><thead>
+      <tr class="grp"><th class="ch"></th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th>${bk.length?`<th colspan="${bk.length}">Book</th>`:""}</tr>
+      <tr class="cols"><th class="ch">${lvl==="subject"?"Module · subject":"Chapter"}</th>${cols.map(st=>`<th>${msName(st)}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map(r=>`<tr><td class="ch">${r.label}${targets(r.scope)}</td>${cols.map(st=>cell(r.scope,st,r.id)).join("")}</tr>`).join("")}</tbody></table>`;
+  }
+  return levelBar+head+`<div class="gridwrap">${table}</div>
+    <p class="muted" style="font-size:12px;margin-top:8px">Overdue counts, Due soon and the CRC dates across the site follow these dates. ${lvl==="chapter"?"Green cells are already finished. ":""}Changes are recorded in Activity.</p>`;
 }
 async function savePlanDates(){
-  const changes=Object.entries(S.pdEdits).map(([k,date])=>{ const [exam,module,code]=k.split("|"); return {exam,module:+module,code,date}; });
+  const changes=Object.entries(S.pdEdits).map(([k,date])=>({scope:k.slice(0,k.lastIndexOf("|")),code:k.slice(k.lastIndexOf("|")+1),date}));
   S.pdBusy=true; render();
   try{ const r=await api("/api/plandates",{changes,by:S.me||"Admin"}); S.pdEdits={}; S.pdBusy=false; S.log=null; await load(true); toast(r.changed?`Saved ${r.changed} planned ${r.changed===1?"date":"dates"}`:"No changes"); }
   catch(e){ S.pdBusy=false; render(); toast(e.message,true); }
+}
+
+/* ---------- Tasks list (Exam, Subject, Module, Chapter, Part, Milestone, Owner, Planned, Actual, Comment) ---------- */
+const extraOf=(id,code)=>(S.tasks[id+"|"+code]||{}).assignees||[];
+const commentOf=(id,code)=>(S.tasks[id+"|"+code]||{}).comment||"";
+const partOf=st=>st.track==="Final book"?"Book":st.track;
+const msName=st=>st.name==="Correction"?"Correction Incorporation":st.name;
+function canComment(id,code){ if(S.role==="admin") return true; if(isViewer()) return false; if(canEditC(id,BY[code].col)) return true; return S.role.startsWith("member:")&&extraOf(id,code).includes(S.role.slice(7)); }
+function allTasks(){
+  const out=[];
+  for(const r of S.meta){ const p=S.plan[r.ID]||{};
+    for(const st of STEPS){ const e=p[st.code]; if(!e||e[2]==="np") continue;
+      const actual=valueOf(r.ID,st.col);
+      out.push({id:r.ID,code:st.code,st,exam:r.Exam,subject:r.Subject,module:r.Module,chapter:r.Book?"Full book":r.Chapter,part:partOf(st),milestone:msName(st),
+        owner:e[1],extra:extraOf(r.ID,st.code),planned:e[0],actual,comment:commentOf(r.ID,st.code),late:!actual&&e[0]<S.today,lateDone:actual&&daysLate(r.ID,st.code)}); } }
+  const po={Theory:0,Objective:1,Book:2};
+  return out.sort((a,b)=>a.planned.localeCompare(b.planned)||a.exam.localeCompare(b.exam)||a.module-b.module||a.subject.localeCompare(b.subject)||a.chapter.localeCompare(b.chapter)||po[a.part]-po[b.part]||STEPS.indexOf(a.st)-STEPS.indexOf(b.st));
+}
+function filteredTasks(){
+  const f=S.tl, t=S.today, wk=addDays(t,6), q=f.q.trim().toLowerCase();
+  return allTasks().filter(x=>{
+    const w=f.when;
+    if(w==="due"&&!(!x.actual&&x.planned<=t)) return false;
+    if(w==="today"&&x.planned!==t) return false;
+    if(w==="overdue"&&!x.late) return false;
+    if(w==="week"&&!(!x.actual&&x.planned>=t&&x.planned<=wk)) return false;
+    if(w==="pending"&&x.actual) return false;
+    if(w==="done"&&!x.actual) return false;
+    if(w==="range"&&((f.from&&x.planned<f.from)||(f.to&&x.planned>f.to))) return false;
+    if(f.owner!=="All"&&x.owner!==f.owner&&!x.extra.includes(f.owner)) return false;
+    if(f.exam!=="All"&&x.exam!==f.exam) return false;
+    if(f.subject!=="All"&&x.subject!==f.subject) return false;
+    if(f.module!=="All"&&String(x.module)!==f.module) return false;
+    if(f.part!=="All"&&x.part!==f.part) return false;
+    if(q&&!(x.chapter+" "+x.milestone+" "+x.owner+" "+x.extra.join(" ")+" "+x.comment).toLowerCase().includes(q)) return false;
+    return true; });
+}
+const WHEN_OPTS=[["due","Today + overdue"],["today","Planned today"],["overdue","Overdue"],["week","Next 7 days"],["pending","All pending"],["done","Done"],["range","Date range"],["all","Everything"]];
+function viewTaskList(){
+  const f=S.tl, list=filteredTasks(), admin=S.role==="admin", shown=list.slice(0,600);
+  const people=[...new Set(allTasks().flatMap(x=>[x.owner,...x.extra]))].sort();
+  const sel=Object.keys(f.sel).filter(k=>f.sel[k]);
+  const opt=(id,cur,vals)=>`<select class="sel" id="${id}">${vals.map(([v,l])=>`<option value="${esc(v)}" ${String(cur)===String(v)?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const head=`<div class="pick tlbar">
+    <div><span class="lbl">When</span>${opt("tlwhen",f.when,WHEN_OPTS)}</div>
+    ${f.when==="range"?`<div><input type="date" class="sel" id="tlfrom" value="${f.from}"> to <input type="date" class="sel" id="tlto" value="${f.to}"></div>`:""}
+    <div><span class="lbl">Person</span>${opt("tlowner",f.owner,[["All","Everyone"],...people.map(p=>[p,p])])}</div>
+    <div><span class="lbl">Exam</span>${opt("tlexam",f.exam,[["All","Both"],["NEET","NEET"],["JEE","JEE"]])}</div>
+    <div><span class="lbl">Subject</span>${opt("tlsubject",f.subject,[["All","All"],...ALL_SUBJECTS.map(x=>[x,x])])}</div>
+    <div><span class="lbl">Module</span>${opt("tlmodule",f.module,[["All","All"],...[1,2,3,4,5,6].map(m=>[String(m),String(m)])])}</div>
+    <div><span class="lbl">Part</span>${opt("tlpart",f.part,[["All","All"],["Theory","Theory"],["Objective","Objective"],["Book","Book"]])}</div>
+    <input class="sel" id="tlq" placeholder="Search" value="${esc(f.q)}" style="min-width:150px"></div>
+  <div class="tlactions"><b>${list.length}</b>&nbsp;tasks
+    <button class="iconbtn2" id="tlxlsx">⬇ Download Excel</button>
+    <button class="iconbtn2 ${f.msgs?"on":""}" id="tlmsgs">✉ Messages for each person</button>
+    ${admin&&sel.length?`<span class="bulk">${sel.length} selected · Reassign to <input class="own" list="peoplelist" id="tlbulkname" placeholder="Name" style="width:160px"> <button class="btn" id="tlbulkadd">Add</button> <button class="iconbtn2" id="tlbulkclear">Remove reassignment</button> <button class="iconbtn2" id="tlselnone">Clear selection</button></span>`:""}</div>
+  <datalist id="peoplelist">${people.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+  ${f.msgs?messagesPanel(list):""}`;
+  if(!list.length) return head+`<div class="empty">No tasks match these filters.</div>`;
+  const row=x=>{ const k=x.id+"|"+x.code, ed=canEditC(x.id,x.st.col), cm=canComment(x.id,x.code);
+    const owner=`<span class="ow">${esc(x.owner)}</span>${x.extra.map(n=>`<span class="chip">↳ ${esc(n)}${admin?`<button class="x" data-unassign="${esc(k)}" data-name="${esc(n)}" title="Remove">×</button>`:""}</span>`).join("")}
+      ${admin?(f.editKey===k?`<span class="reas"><input class="own" list="peoplelist" id="tladd_${esc(k)}" placeholder="Reassign to…" style="width:140px"><button class="btn" data-addassign="${esc(k)}">Add</button></span>`:`<button class="link" data-reassign="${esc(k)}">+ Reassign</button>`):""}`;
+    const act=x.actual?(ed?`<input type="date" class="tld" max="${S.today}" value="${x.actual}" data-tlact="${esc(k)}">`:fmt(x.actual))+(x.lateDone?` <span class="pill p-late">${x.lateDone}d late</span>`:` <span class="pill p-done">On time</span>`)
+      :(ed?`<input type="date" class="tld" max="${S.today}" data-tlact="${esc(k)}">`:`<span class="muted">—</span>`);
+    return `<tr class="${x.late?"rlate":x.actual?"rdone":""}">${admin?`<td><input type="checkbox" data-tlsel="${esc(k)}" ${f.sel[k]?"checked":""}></td>`:""}
+      <td>${x.exam}</td><td>${esc(x.subject)}</td><td>${x.module}</td><td>${esc(x.chapter)}</td><td>${x.part}</td><td><b>${esc(x.milestone)}</b></td>
+      <td class="owc">${owner}</td><td class="nw ${x.late?"latec":""}">${fmt(x.planned)}${x.late?`<br><small>${Math.round((Date.parse(S.today)-Date.parse(x.planned))/86400000)}d overdue</small>`:""}</td>
+      <td class="nw">${act}</td>
+      <td>${cm?`<input class="cmt" data-tlcmt="${esc(k)}" value="${esc(x.comment)}" placeholder="Add a comment">`:esc(x.comment)}</td></tr>`; };
+  return head+`<div class="tlwrap"><table class="tlt"><thead><tr>${admin?`<th><input type="checkbox" id="tlselall" title="Select all shown"></th>`:""}<th>Exam</th><th>Subject</th><th>Module</th><th>Chapter</th><th>Part</th><th>Milestone</th><th>Owner</th><th>Planned Date</th><th>Actual Date</th><th>Comment</th></tr></thead>
+    <tbody>${shown.map(row).join("")}</tbody></table></div>${list.length>shown.length?`<p class="muted">Showing the first ${shown.length} of ${list.length}. Narrow the filters, or download Excel for all of them.</p>`:""}
+    <p class="muted" style="font-size:12px">"↳" names are people a task was reassigned to; the owner stays on the task, and both can update it. ${admin?"Tick rows to reassign several at once.":""}</p>`;
+}
+function taskMessage(person,items){
+  const d=fmt(S.today), lines=items.map((x,i)=>`${i+1}. ${x.exam} · ${x.subject} · Module ${x.module} · ${x.chapter} · ${x.part} · ${x.milestone} (planned ${fmt(x.planned)}${x.late?`, ${Math.round((Date.parse(S.today)-Date.parse(x.planned))/86400000)} days overdue`:""})${x.comment?` – ${x.comment}`:""}`);
+  return `Hi ${person},\n\nYour Ranker Series tasks as of ${d}:\n${lines.join("\n")}\n\nPlease update the finish dates on the tracker once done: ${location.origin}\n\nThanks`;
+}
+function taskLine(x){ return `${x.exam} · ${x.subject} · Module ${x.module} · ${x.chapter} · ${x.part} · ${x.milestone} (planned ${fmt(x.planned)}${x.late?`, ${Math.round((Date.parse(S.today)-Date.parse(x.planned))/86400000)} days overdue`:""})${x.comment?` – ${x.comment}`:""}`; }
+// Teams chat link with the message typed in; long lists are shortened so the link stays within Teams' limit
+function teamsLink(email,person,items){
+  let n=items.length, msg="";
+  for(;n>0;n--){ msg=taskMessage(person,items.slice(0,n))+(n<items.length?`\n(+${items.length-n} more tasks on the tracker)`:""); if(encodeURIComponent(msg).length<1700) break; }
+  return `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(email)}&message=${encodeURIComponent(msg)}`;
+}
+async function sendAllTeams(by){
+  const items=Object.keys(by).sort().map(n=>({name:n,count:by[n].length,date:fmt(S.today),lines:by[n].slice(0,25).map(taskLine)}));
+  if(!confirm(`Post task messages for ${items.length} people to the Teams channel now?`)) return;
+  const b=$("#teamsall"); if(b){ b.disabled=true; b.textContent="Sending…"; }
+  let msg, bad=false;
+  try{ const r=await api("/api/teams",{items,by:S.me||S.roleLabel}); S.log=null; msg=`Posted to Teams for ${r.sent} of ${r.results.length} people`; bad=r.sent<r.results.length; }
+  catch(e){ msg=e.message; bad=true; }
+  render(); toast(msg,bad);
+}
+async function sendAllDM(by){
+  const withMail=Object.keys(by).filter(n=>S.emails[n]).sort(), skip=Object.keys(by).length-withMail.length;
+  if(!withMail.length){ toast("Add emails on Owners & steps first",true); return; }
+  if(!confirm(`Send each of ${withMail.length} people a private Teams message with their own tasks?${skip?`\n${skip} without an email will be skipped.`:""}`)) return;
+  const items=withMail.map(n=>({name:n,count:by[n].length,date:fmt(S.today),lines:by[n].slice(0,25).map(taskLine)}));
+  const b=$("#teamsdm"); if(b){ b.disabled=true; b.textContent="Sending…"; }
+  let msg, bad=false;
+  try{ const r=await api("/api/teamsdm",{items,by:S.me||S.roleLabel}); S.log=null; msg=`Private messages sent to ${r.sent} of ${withMail.length} people`; bad=r.sent<withMail.length; }
+  catch(e){ msg=e.message; bad=true; }
+  render(); toast(msg,bad);
+}
+function messagesPanel(list){
+  const open=list.filter(x=>!x.actual), by={};
+  for(const x of open) for(const p of [x.owner,...x.extra]) (by[p]=by[p]||[]).push(x);
+  const names=Object.keys(by).sort();
+  if(!names.length) return `<div class="empty">No pending tasks in this view to send.</div>`;
+  S._msgBy=by; const admin=S.role==="admin", noMail=names.filter(n=>!S.emails[n]);
+  const bar=`<div class="teamsbar"><span class="tlogo">T</span>
+    ${admin&&S.teamsDmReady?`<button class="btn" id="teamsdm">Send privately to all ${names.length-noMail.length}</button><span class="muted">Each person gets their own tasks in a 1:1 Teams chat${noMail.length?` (${noMail.length} without an email will be skipped)`:""}.</span>`:""}
+    ${S.teamsReady&&admin?`<button class="btn ${S.teamsDmReady?"alt":""}" id="teamsall">Post all ${names.length} in the Teams channel</button>${S.teamsDmReady?"":`<span class="muted">Posts one message per person in the channel and @mentions them${noMail.length?` (${noMail.length} without an email won't be mentioned)`:""}.</span>`}`:""}
+    ${!(admin&&(S.teamsDmReady||S.teamsReady))?`<span class="muted">${admin?`Use <b>Open in Teams</b> per person, or set up one-click sending (TEAMS_DM_URL for private messages, TEAMS_WEBHOOK_URL for a channel, in Render).`:"Use Open in Teams to send each message."}</span>`:""}
+    ${admin&&noMail.length?`<button class="link" data-view-owners-emails>Add emails for ${noMail.length} ${noMail.length===1?"person":"people"}</button>`:""}</div>`;
+  return bar+`<div class="msgs">${names.map(n=>`<div class="msg"><div class="mh"><b>${esc(n)}</b> <span class="muted">${by[n].length} ${by[n].length===1?"task":"tasks"}</span>
+    ${S.emails[n]?`<a class="btn teams" target="_blank" rel="noopener" href="${esc(teamsLink(S.emails[n],n,by[n]))}">Open in Teams</a>`:`<span class="nomail" title="Add this person's email on Owners & steps">No email</span>`}
+    <button class="iconbtn2" data-copymsg="${esc(n)}">Copy</button></div>
+    <textarea readonly id="msg_${esc(n).replace(/\W/g,"_")}">${esc(taskMessage(n,by[n]))}</textarea></div>`).join("")}</div>
+    <p class="muted" style="font-size:12px">Each message lists that person's pending tasks in the current view (owner and reassigned). Paste it into email, Teams or WhatsApp.</p>`;
+}
+let xlsxLib=null;
+function loadXlsx(){ if(xlsxLib) return Promise.resolve(xlsxLib); return new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="/vendor/xlsx.js"; s.onload=()=>{xlsxLib=window.XLSX; ok(xlsxLib);}; s.onerror=()=>bad(new Error("Couldn't load the Excel library")); document.head.appendChild(s); }); }
+async function downloadTasksXlsx(){
+  const list=filteredTasks(); if(!list.length){ toast("No tasks to download.",true); return; }
+  let X; try{ X=await loadXlsx(); }catch(e){ toast(e.message,true); return; }
+  const H=["Exam","Subject","Module","Chapter","Part","Milestone","Owner","Planned Date","Actual Date","Comment"];
+  const toD=iso=>iso?new Date(iso+"T00:00:00"):"";
+  const rowOf=x=>[x.exam,x.subject,`Module ${x.module}`,x.chapter,x.part,x.milestone,x.extra.length?`${x.owner} (reassigned: ${x.extra.join(", ")})`:x.owner,toD(x.planned),toD(x.actual),x.comment];
+  const sheet=rows=>{ const ws=X.utils.aoa_to_sheet([H,...rows],{cellDates:true,dateNF:"dd-mmm-yyyy"});
+    ws["!cols"]=[8,12,10,34,10,24,30,13,13,40].map(w=>({wch:w})); ws["!autofilter"]={ref:`A1:J${rows.length+1}`};
+    for(const c of ["H","I"]) for(let i=2;i<=rows.length+1;i++){ const cell=ws[c+i]; if(cell&&cell.t==="d") cell.z="dd-mmm-yyyy"; }
+    return ws; };
+  const wb=X.utils.book_new(); X.utils.book_append_sheet(wb,sheet(list.map(rowOf)),"Tasks");
+  const by={}; for(const x of list) for(const p of [x.owner,...x.extra]) (by[p]=by[p]||[]).push(x);
+  for(const n of Object.keys(by).sort()) X.utils.book_append_sheet(wb,sheet(by[n].map(rowOf)),n.replace(/[\\\/\?\*\[\]:]/g," ").slice(0,31));
+  X.writeFile(wb,`Ranker tasks ${S.today}.xlsx`);
+}
+async function saveTaskExtra(key,body){ try{ const r=await api("/api/task",{key,...body,by:S.me||S.roleLabel}); S.tasks[key]=r.task; S.log=null; const y=scrollY; render(); scrollTo(0,y); return true; }catch(e){ toast(e.message,true); return false; } }
+async function saveActualFromList(key,date){
+  const [id,code]=key.split("|"), col=BY[code].col;
+  if(date&&date>S.today){ toast(`${fmt(date)} is in the future. Only today or an earlier date can be entered.`,true); render(); return; }
+  if(needName()) { render(); return; }
+  const p=rowPayload(id); p.values[col]=date||""; p.changed=[col]; p.holdChanged=false;
+  try{ const r=await api("/api/save",p); S.rows[id][col]=date||""; S.rows[id].by=S.me; S.rows[id].at=r.at; S.log=null; const y=scrollY; render(); scrollTo(0,y); toast(date?`${BY[code].name} marked done`:"Date cleared"); }
+  catch(e){ toast(e.message,true); render(); }
+}
+function bindTaskList(){
+  const f=S.tl, re=()=>{const y=scrollY; render(); scrollTo(0,y);};
+  for(const [id,key] of [["tlwhen","when"],["tlowner","owner"],["tlexam","exam"],["tlsubject","subject"],["tlmodule","module"],["tlpart","part"]]) if($("#"+id)) $("#"+id).onchange=e=>{f[key]=e.target.value; f.sel={}; re();};
+  if($("#tlfrom")) $("#tlfrom").onchange=e=>{f.from=e.target.value; re();};
+  if($("#tlto")) $("#tlto").onchange=e=>{f.to=e.target.value; re();};
+  if($("#tlq")) $("#tlq").oninput=e=>{f.q=e.target.value; clearTimeout(bindTaskList.t); bindTaskList.t=setTimeout(()=>{const pos=e.target.selectionStart; re(); const i=$("#tlq"); i.focus(); i.setSelectionRange(pos,pos);},300);};
+  if($("#tlxlsx")) $("#tlxlsx").onclick=downloadTasksXlsx;
+  if($("#tlmsgs")) $("#tlmsgs").onclick=()=>{f.msgs=!f.msgs; re();};
+  if($("#teamsall")) $("#teamsall").onclick=()=>sendAllTeams(S._msgBy||{});
+  if($("#teamsdm")) $("#teamsdm").onclick=()=>sendAllDM(S._msgBy||{});
+  document.querySelectorAll("[data-view-owners-emails]").forEach(b=>b.onclick=()=>{S.view="owners"; render(); setTimeout(()=>{const e=$("#emailcard"); if(e) e.scrollIntoView({behavior:"smooth"});},50);});
+  document.querySelectorAll("[data-copymsg]").forEach(b=>b.onclick=async()=>{ const t=$("#msg_"+b.dataset.copymsg.replace(/\W/g,"_")); try{ await navigator.clipboard.writeText(t.value); }catch{ t.select(); document.execCommand("copy"); } toast(`Message for ${b.dataset.copymsg} copied`); });
+  document.querySelectorAll("[data-reassign]").forEach(b=>b.onclick=()=>{f.editKey=b.dataset.reassign; re(); const i=document.getElementById("tladd_"+f.editKey); if(i) i.focus();});
+  document.querySelectorAll("[data-addassign]").forEach(b=>b.onclick=async()=>{ const k=b.dataset.addassign, i=document.getElementById("tladd_"+k), n=(i&&i.value||"").trim(); if(!n){ f.editKey=null; re(); return; }
+    const [id,code]=k.split("|"); if(await saveTaskExtra(k,{assignees:[...extraOf(id,code),n]})){ f.editKey=null; re(); toast(`Reassigned to ${n}; owner kept`); } });
+  document.querySelectorAll("[data-unassign]").forEach(b=>b.onclick=async()=>{ const k=b.dataset.unassign, [id,code]=k.split("|"); await saveTaskExtra(k,{assignees:extraOf(id,code).filter(x=>x!==b.dataset.name)}); });
+  document.querySelectorAll("[data-tlcmt]").forEach(i=>i.onchange=()=>saveTaskExtra(i.dataset.tlcmt,{comment:i.value}));
+  document.querySelectorAll("[data-tlact]").forEach(i=>i.onchange=()=>saveActualFromList(i.dataset.tlact,i.value));
+  document.querySelectorAll("[data-tlsel]").forEach(c=>c.onchange=()=>{ f.sel[c.dataset.tlsel]=c.checked; re(); });
+  if($("#tlselall")) $("#tlselall").onchange=e=>{ for(const x of filteredTasks().slice(0,600)) f.sel[x.id+"|"+x.code]=e.target.checked; re(); };
+  if($("#tlselnone")) $("#tlselnone").onclick=()=>{f.sel={}; re();};
+  if($("#tlbulkadd")) $("#tlbulkadd").onclick=async()=>{ const n=($("#tlbulkname").value||"").trim(); if(!n) return; const ks=Object.keys(f.sel).filter(k=>f.sel[k]);
+    let ok=0; for(const k of ks){ const [id,code]=k.split("|"); try{ const r=await api("/api/task",{key:k,assignees:[...new Set([...extraOf(id,code),n])],by:S.me||S.roleLabel}); S.tasks[k]=r.task; ok++; }catch(e){ toast(e.message,true); break; } }
+    f.sel={}; S.log=null; re(); toast(`Reassigned ${ok} ${ok===1?"task":"tasks"} to ${n}; owners kept`); };
+  if($("#tlbulkclear")) $("#tlbulkclear").onclick=async()=>{ const ks=Object.keys(f.sel).filter(k=>f.sel[k]); let ok=0;
+    for(const k of ks){ const [id,code]=k.split("|"); if(!extraOf(id,code).length) continue; try{ const r=await api("/api/task",{key:k,assignees:[],by:S.me||S.roleLabel}); S.tasks[k]=r.task; ok++; }catch(e){ toast(e.message,true); break; } }
+    f.sel={}; S.log=null; re(); toast(`Removed reassignment from ${ok} ${ok===1?"task":"tasks"}`); };
+}
+
+/* ---------- Projection: how long the modules will take at the current pace ---------- */
+function viewProjection(){
+  const P=S.pj, all=allTasks(), total=all.length, t=S.today;
+  const doneDates=all.filter(x=>x.actual).map(x=>x.actual).sort();
+  const first=doneDates[0]||t;
+  const winStart=P.window==="all"?first:addDays(t,-(+P.window)+1);
+  const days=Math.max(1,Math.round((Date.parse(t)-Date.parse(winStart))/86400000)+1);
+  const doneInWin=doneDates.filter(d=>d>=winStart&&d<=t).length, pace=doneInWin/days, remaining=total-doneDates.length;
+  // queue the modules (or books) by CRC date: the team works on what is due first
+  const groups=[];
+  for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]){
+    if(P.group==="books") for(const sb of BOOK_ORDER[exam]) groups.push({exam,m,sb,label:`${exam} M${m} ${sb}`});
+    else groups.push({exam,m,label:`${exam} Module ${m}`}); }
+  for(const g of groups){ const items=all.filter(x=>x.exam===g.exam&&x.module===g.m&&(!g.sb||x.subject===g.sb));
+    g.total=items.length; g.done=items.filter(x=>x.actual).length; g.left=g.total-g.done; g.crc=S.data.signoff[g.exam+"|"+g.m];
+    g.lastDone=items.filter(x=>x.actual).map(x=>x.actual).sort().pop()||""; }
+  groups.sort((a,b)=>a.crc.localeCompare(b.crc)||a.label.localeCompare(b.label));
+  let cum=0;
+  for(const g of groups){ if(!g.left){ g.proj=g.lastDone||t; g.status="done"; continue; } cum+=g.left;
+    g.proj=pace>0?addDays(t,Math.ceil(cum/pace)):null; g.status=!g.proj?"nopace":g.proj<=g.crc?"ok":"late";
+    g.slip=g.proj?Math.round((Date.parse(g.proj)-Date.parse(g.crc))/86400000):null; }
+  const lastCRC=groups.map(g=>g.crc).sort().pop(), finish=pace>0?addDays(t,Math.ceil(remaining/pace)):null;
+  const need=Math.max(0,Math.round((Date.parse(lastCRC)-Date.parse(t))/86400000)), needPace=need>0?remaining/need:remaining;
+  const lateN=groups.filter(g=>g.status==="late").length;
+  const ctl=`<div class="pick">
+    <div><span class="lbl">Pace from</span><span class="seg">${[["7","Last 7 days"],["14","Last 14 days"],["all","Since the first finish"]].map(([v,l])=>`<button data-pjw="${v}" class="${P.window===v?"on":""}">${l}</button>`).join("")}</span></div>
+    <div><span class="lbl">Show</span><span class="seg">${[["modules","12 modules"],["books","36 books"]].map(([v,l])=>`<button data-pjg="${v}" class="${P.group===v?"on":""}">${l}</button>`).join("")}</span></div></div>`;
+  const kpis=`<div class="overall five">
+    <div class="kpi"><b>${pace.toFixed(1)}</b><span>Steps finished per day (${doneInWin} in ${days} ${days===1?"day":"days"})</span></div>
+    <div class="kpi"><b>${remaining}</b><span>Steps left of ${total}</span></div>
+    <div class="kpi"><b style="color:${!finish||finish>lastCRC?"var(--late)":"var(--done)"}">${finish?fmt(finish):"—"}</b><span>Projected finish of everything (last CRC ${fmt(lastCRC)})</span></div>
+    <div class="kpi"><b>${needPace.toFixed(1)}</b><span>Steps per day needed to meet the last CRC</span></div>
+    <div class="kpi"><b style="color:${lateN?"var(--late)":"var(--done)"}">${lateN} / ${groups.length}</b><span>${P.group==="books"?"Books":"Modules"} projected after their CRC</span></div></div>`;
+  return ctl+kpis+burnChart(all,pace,finish,lastCRC)+timelineChart(groups,pace)+
+   `<table class="pjt"><thead><tr><th>${P.group==="books"?"Book":"Module"}</th><th>Steps done</th><th>Steps left</th><th>CRC</th><th>Projected finish</th><th>Against CRC</th></tr></thead><tbody>
+   ${groups.map(g=>`<tr><td><b>${esc(g.label)}</b></td><td>${g.done} / ${g.total}</td><td>${g.left}</td><td>${fmt(g.crc)}</td><td>${g.status==="done"?"Finished "+fmt(g.proj):g.proj?fmt(g.proj):"—"}</td>
+     <td>${g.status==="done"?`<span class="pill p-done">Done</span>`:g.status==="nopace"?`<span class="pill p-idle">No pace yet</span>`:g.slip>0?`<span class="pill p-late">${g.slip}d late</span>`:`<span class="pill p-done">${-g.slip}d early</span>`}</td></tr>`).join("")}</tbody></table>
+   <p class="muted" style="font-size:12px">How this works: the pace is the number of steps finished per day in the chosen period. ${P.group==="books"?"Books":"Modules"} are taken in CRC order, as the team would work on what is due first, and each one's remaining steps are added up and divided by the pace. It is a projection from recent progress, not a promise: a faster or slower week moves every date.</p>`;
+}
+function burnChart(all,pace,finish,lastCRC){
+  const W=1100,H=300,L=46,R=16,T=18,B=34, total=all.length, t=S.today;
+  const plans=all.map(x=>x.planned).sort(), acts=all.filter(x=>x.actual).map(x=>x.actual).sort();
+  const start=[plans[0],acts[0]||plans[0]].sort()[0];
+  let end=[lastCRC,t,finish||t].sort().pop(); end=addDays(end,2);
+  const span=Math.max(1,(Date.parse(end)-Date.parse(start))/86400000);
+  const X=d=>L+(W-L-R)*((Date.parse(d)-Date.parse(start))/86400000)/span, Y=v=>T+(H-T-B)*(1-v/total);
+  const stepPath=(dates)=>{ let c=0, pts=[`M${X(start)},${Y(0)}`]; const byDay={}; for(const d of dates) byDay[d]=(byDay[d]||0)+1;
+    for(const d of Object.keys(byDay).sort()){ pts.push(`L${X(d)},${Y(c)}`); c+=byDay[d]; pts.push(`L${X(d)},${Y(c)}`); } return {d:pts.join(" "),c}; };
+  const pl=stepPath(plans), ac=stepPath(acts.filter(d=>d<=t)); const acEnd=`L${X(t)},${Y(ac.c)}`;
+  const proj=finish?`<path d="M${X(t)},${Y(ac.c)} L${X(finish)},${Y(total)}" class="bc-proj"/>`:"";
+  const ticks=[]; for(let i=0;i<=span;i+=Math.max(1,Math.round(span/12))) ticks.push(addDays(start,i));
+  return `<h2 class="sec">Steps finished over time</h2><div class="chartbox"><svg viewBox="0 0 ${W} ${H}" class="bc">
+    ${[0,.25,.5,.75,1].map(f=>`<line x1="${L}" x2="${W-R}" y1="${Y(total*f)}" y2="${Y(total*f)}" class="bc-grid"/><text x="${L-6}" y="${Y(total*f)+4}" text-anchor="end">${Math.round(total*f)}</text>`).join("")}
+    ${ticks.map(d=>`<text x="${X(d)}" y="${H-12}" text-anchor="middle">${fmt(d)}</text>`).join("")}
+    <line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H-B}" class="bc-today"/><text x="${X(t)+4}" y="${T+10}" class="bc-lab">Today</text>
+    <line x1="${X(lastCRC)}" x2="${X(lastCRC)}" y1="${T}" y2="${H-B}" class="bc-crc"/><text x="${X(lastCRC)+4}" y="${T+26}" class="bc-lab">Last CRC ${fmt(lastCRC)}</text>
+    <path d="${pl.d}" class="bc-plan"/><path d="${ac.d} ${acEnd}" class="bc-act"/>${proj}
+    ${finish?`<circle cx="${X(finish)}" cy="${Y(total)}" r="4" class="bc-dot"/><text x="${X(finish)}" y="${Y(total)-8}" text-anchor="middle" class="bc-lab">${fmt(finish)}</text>`:""}
+  </svg><div class="legend" style="margin:6px 0 0"><span><b style="background:#9aa3b5"></b>Planned</span><span><b style="background:var(--brand)"></b>Actually finished</span><span><b style="background:repeating-linear-gradient(90deg,#e8590c 0 4px,transparent 4px 7px)"></b>Projected at the current pace</span></div></div>`;
+}
+function timelineChart(groups,pace){
+  const t=S.today, rows=groups, rowH=24, L=150, W=1100, R=60, T=26;
+  const dates=[t,...rows.map(g=>g.crc),...rows.map(g=>g.proj).filter(Boolean)].sort();
+  const start=addDays(dates[0],-1), end=addDays(dates[dates.length-1],2), span=Math.max(1,(Date.parse(end)-Date.parse(start))/86400000);
+  const X=d=>L+(W-L-R)*((Date.parse(d)-Date.parse(start))/86400000)/span, H=T+rows.length*rowH+24;
+  const ticks=[]; for(let i=0;i<=span;i+=Math.max(1,Math.round(span/10))) ticks.push(addDays(start,i));
+  return `<h2 class="sec">Projected finish against CRC</h2><div class="chartbox"><svg viewBox="0 0 ${W} ${H}" class="bc tl">
+    ${ticks.map(d=>`<line x1="${X(d)}" x2="${X(d)}" y1="${T-6}" y2="${H-20}" class="bc-grid"/><text x="${X(d)}" y="${T-10}" text-anchor="middle">${fmt(d)}</text>`).join("")}
+    <line x1="${X(t)}" x2="${X(t)}" y1="${T-6}" y2="${H-20}" class="bc-today"/>
+    ${rows.map((g,i)=>{ const y=T+i*rowH+4, cls=g.status==="late"?"late":g.status==="done"?"done":"ok";
+      const bar=g.status==="done"?"":g.proj?`<rect x="${X(t)}" y="${y+3}" width="${Math.max(2,X(g.proj)-X(t))}" height="${rowH-10}" rx="3" class="tl-bar ${cls}"/>`:`<text x="${X(t)+6}" y="${y+rowH/2+2}" class="bc-lab">no pace yet</text>`;
+      return `<text x="${L-8}" y="${y+rowH/2+2}" text-anchor="end" class="tl-name">${esc(g.label)}</text>${bar}
+        <line x1="${X(g.crc)}" x2="${X(g.crc)}" y1="${y}" y2="${y+rowH-4}" class="tl-crc"/>
+        ${g.proj&&g.status!=="done"?`<text x="${X(g.proj)+4}" y="${y+rowH/2+2}" class="bc-lab ${cls}">${fmt(g.proj)}</text>`:g.status==="done"?`<text x="${X(t)+6}" y="${y+rowH/2+2}" class="bc-lab done">finished</text>`:""}`; }).join("")}
+  </svg><div class="legend" style="margin:6px 0 0"><span><b style="background:#6cc070"></b>Projected on or before CRC</span><span><b style="background:#e8590c"></b>Projected after CRC</span><span><b style="background:#1c2130;width:3px"></b>CRC date</span><span><b style="background:#3d2c8d;width:2px"></b>Today</span></div></div>`;
 }
 
 function viewTasks(){
   if(!S.me) return `<div class="empty">Choose your name at the top to see the steps you own.</div>`;
   const list=[];
   for(const m of S.meta){ const p=S.plan[m.ID]||{};
-    for(const [code,[plan,owner]] of Object.entries(p)){ if(owner!==S.me) continue;
+    for(const [code,[plan,owner]] of Object.entries(p)){ if(owner!==S.me && !((S.tasks[m.ID+"|"+code]||{}).assignees||[]).includes(S.me)) continue;
       const st=stepState(m.ID,code); if(st==="np") continue; list.push({m,code,plan,st,ready:st!=="done"&&prevDone(m.ID,code)}); } }
   const pend=list.filter(x=>x.st!=="done");
   const k={pending:pend.length, late:pend.filter(x=>isLate(x.m.ID,x.code)).length, soon:pend.filter(x=>x.st==="soon").length, done:list.length-pend.length};
@@ -911,11 +1255,22 @@ function bind(){
     const orig=(S.owners.find(o=>o.key===sub+"|"+code)||{})[exam]||""; const v=i.value.trim().replace(/\s+/g," ");
     if(v===orig) delete S.ownEdits[k]; else S.ownEdits[k]=v; const y=scrollY; render(); scrollTo(0,y); });
   if($("#ownsave")) $("#ownsave").onclick=saveOwners;
+  if($("#emailsave")) $("#emailsave").onclick=saveEmails;
+  document.querySelectorAll("input[data-email]").forEach(i=>i.onchange=()=>{ const n=i.dataset.email, v=i.value.trim(); if(v===(S.emails[n]||"")) delete S.emailEdits[n]; else S.emailEdits[n]=v; const y=scrollY; render(); scrollTo(0,y); });
   if($("#owndiscard")) $("#owndiscard").onclick=()=>{S.ownEdits={}; S.npEdits={}; render();};
   document.querySelectorAll("input[data-np]").forEach(c=>c.onchange=()=>{ const k=c.dataset.np; if(c.checked===!!S.notplanned[k]) delete S.npEdits[k]; else S.npEdits[k]=c.checked; const y=scrollY; render(); scrollTo(0,y); });
   document.querySelectorAll("input[data-pd]").forEach(i=>i.onchange=()=>pdChange(i));
   if($("#pdsave")) $("#pdsave").onclick=savePlanDates;
+  document.querySelectorAll("input[data-pdt]").forEach(i=>i.onchange=()=>pdTarget(i));
+  document.querySelectorAll("[data-pdclear]").forEach(b=>b.onclick=()=>pdClear(b));
+  document.querySelectorAll("[data-pdlvl]").forEach(b=>b.onclick=()=>{ S.pdLevel=b.dataset.pdlvl; render(); });
+  document.querySelectorAll("[data-pdexam]").forEach(b=>b.onclick=()=>{ S.pdf.exam=b.dataset.pdexam; if(!BOOK_ORDER[S.pdf.exam].includes(S.pdf.subject)) S.pdf.subject=BOOK_ORDER[S.pdf.exam][0]; render(); });
+  document.querySelectorAll("[data-pdsubj]").forEach(b=>b.onclick=()=>{ S.pdf.subject=b.dataset.pdsubj; render(); });
+  document.querySelectorAll("[data-pdmod]").forEach(b=>b.onclick=()=>{ const m=+b.dataset.pdmod, a=S.pdf.mods; S.pdf.mods=a.includes(m)?(a.length>1?a.filter(x=>x!==m):a):[...a,m]; render(); });
   if($("#pddiscard")) $("#pddiscard").onclick=()=>{S.pdEdits={}; render();};
+  if(S.view==="tasklist") bindTaskList();
+  document.querySelectorAll("[data-pjw]").forEach(b=>b.onclick=()=>{S.pj.window=b.dataset.pjw; render();});
+  document.querySelectorAll("[data-pjg]").forEach(b=>b.onclick=()=>{S.pj.group=b.dataset.pjg; render();});
   document.querySelectorAll("[data-layout]").forEach(b=>b.onclick=()=>{S.layoutPick=b.dataset.layout; render();});
   document.querySelectorAll("[data-colfill]").forEach(b=>b.onclick=()=>{
     const col=b.dataset.colfill; const rows=updRows(S.subject);

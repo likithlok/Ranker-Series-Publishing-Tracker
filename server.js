@@ -11,7 +11,9 @@ const crypto = require("crypto");
 const PORT = process.env.PORT || 3000;
 const FLOW_GET_URL = process.env.FLOW_GET_URL || "";
 const FLOW_SAVE_URL = process.env.FLOW_SAVE_URL || "";
-const FLOW_SETTINGS_URL = process.env.FLOW_SETTINGS_URL || "";  // third flow: keeps admin settings (owners, not planned, plan dates) in tblSettings in Excel
+const FLOW_SETTINGS_URL = process.env.FLOW_SETTINGS_URL || "";
+const TEAMS_WEBHOOK_URL = process.env.TEAMS_WEBHOOK_URL || "";
+const TEAMS_DM_URL = process.env.TEAMS_DM_URL || "";   // Teams workflow that sends each person a private 1:1 message from the Flow bot   // Teams Workflows webhook: posts the daily task messages into a channel  // third flow: keeps admin settings (owners, not planned, plan dates) in tblSettings in Excel
 // ---------- who can sign in, and what they may change ----------
 // Set these in Render > Environment. Leave a department's password empty to turn that login off.
 const TEAM_PASSWORD = process.env.TEAM_PASSWORD || "";                 // older setting: acts as the admin password
@@ -46,7 +48,7 @@ function canEdit(role, id, col) {
   if (role === "admin") return true;
   const pe = (effectivePlan()[id] || {})[COL_CODE[col]] || [];
   if (pe[2] === "np") return false;
-  if (role && role.startsWith("member:")) return pe[1] === role.slice(7);
+  if (role && role.startsWith("member:")) return pe[1] === role.slice(7) || taskAssignees(id, COL_CODE[col]).includes(role.slice(7));
   if (!role || !role.startsWith("dept:")) return false;
   const dept = role.slice(5), m = PLAN.rows.find(r => r.ID === id);
   if (!m || m.Book) return false;   // book steps: admin, or the person who owns the step
@@ -74,9 +76,18 @@ for (const r of PLAN.rows) for (const [code, v] of Object.entries(PLAN.plan[r.ID
   const k = r.Subject + "|" + code; BASE_OWNERS[k] = BASE_OWNERS[k] || {}; BASE_OWNERS[k][r.Exam] = v[1];
   const b = r.Exam + "|" + r.Module; BASE_DATES[b] = BASE_DATES[b] || {}; BASE_DATES[b][code] = v[0];
 }
-const SETTINGS = { owners: {}, notplanned: {}, plandates: {} };
+const SETTINGS = { owners: {}, notplanned: {}, plandates: {}, people: {}, revisions: {} };   // people: name -> work email (for Teams)
+// Per-task extras: people the task is reassigned to (the owner is kept) and a comment. Key: "<row ID>|<step code>".
+let TASKS = {};
+const taskAssignees = (id, code) => ((TASKS[id + "|" + code] || {}).assignees || []);
 let effCache = null;
 function ownerOf(subject, code, exam) { const o = SETTINGS.owners[subject + "|" + code]; return (o && o[exam]) || (BASE_OWNERS[subject + "|" + code] || {})[exam] || ""; }
+// Planned dates can be set for a whole module ("NEET|1"), one subject of a module ("NEET|1|Physics")
+// or one chapter/book row ("ID:N1P01"). The most specific one wins.
+function rowPlanDate(r, code) {
+  const pd = SETTINGS.plandates, a = pd["ID:" + r.ID], b = pd[r.Exam + "|" + r.Module + "|" + r.Subject];
+  return (a && a[code]) || (b && b[code]) || planDate(r.Exam, r.Module, code);
+}
 function planDate(exam, module, code) { const o = SETTINGS.plandates[exam + "|" + module]; return (o && o[code]) || (BASE_DATES[exam + "|" + module] || {})[code] || ""; }
 const isNotPlanned = (subject, code, exam) => !!SETTINGS.notplanned[subject + "|" + code + "|" + exam];
 function effectivePlan() {
@@ -84,7 +95,7 @@ function effectivePlan() {
   const out = {};
   for (const r of PLAN.rows) { out[r.ID] = {};
     for (const code of Object.keys(PLAN.plan[r.ID] || {})) {
-      const e = [planDate(r.Exam, r.Module, code), ownerOf(r.Subject, code, r.Exam)];
+      const e = [rowPlanDate(r, code), ownerOf(r.Subject, code, r.Exam)];
       if (isNotPlanned(r.Subject, code, r.Exam)) e.push("np");
       out[r.ID][code] = e; } }
   return (effCache = out);
@@ -154,6 +165,7 @@ async function openDb() {
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_rows (id TEXT PRIMARY KEY, data JSONB NOT NULL)");
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_log (id SERIAL PRIMARY KEY, data JSONB NOT NULL)");
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_settings (key TEXT PRIMARY KEY, data JSONB NOT NULL)");
+  await pool.query("CREATE TABLE IF NOT EXISTS tracker_tasks (key TEXT PRIMARY KEY, data JSONB NOT NULL)");
   for (const r of PLAN.rows) await pool.query("INSERT INTO tracker_rows (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [r.ID, blankRow(r.ID)]);
   // One-time move: book steps saved on the old one-book-per-module rows go to each subject's own book.
   const BOOK_COLS = ["Book ID & QR", "Cover Page", "Full Book QC", "Ready for Publishing"];
@@ -227,8 +239,10 @@ async function getRows(force) {
   const list = Array.isArray(out) ? out : asList(out && (out.rows || out.value || out.body));
   if (out && !Array.isArray(out) && out.log !== undefined) logCache = normLog(asList(out.log));
   if (out && !Array.isArray(out) && out.settings !== undefined && SETTINGS_IN_EXCEL()) {
-    const o = {}; for (const r of asList(out.settings)) { try { if (r.Key) o[r.Key] = JSON.parse(r.Value || "{}"); } catch {} }
-    applySettings(o);
+    const o = {}, t = {};
+    for (const r of asList(out.settings)) { try { if (!r.Key) continue; const v = JSON.parse(r.Value || "{}");
+      if (String(r.Key).startsWith("task:")) t[String(r.Key).slice(5)] = v; else o[r.Key] = v; } catch {} }
+    applySettings(o); TASKS = t;
   }
   cache = normalise(list); cacheAt = Date.now();
   return cache;
@@ -239,7 +253,40 @@ async function loadSettings(force) {
   if (DEMO || SETTINGS_IN_EXCEL()) return;          // Excel: settings arrive with the Get flow
   if (!DATABASE_URL || (settingsLoaded && !force)) return;
   const { rows } = await (await db()).query("SELECT key, data FROM tracker_settings");
-  applySettings(Object.fromEntries(rows.map(r => [r.key, r.data]))); settingsLoaded = true;
+  applySettings(Object.fromEntries(rows.map(r => [r.key, r.data])));
+  const { rows: tr } = await (await db()).query("SELECT key, data FROM tracker_tasks");
+  TASKS = Object.fromEntries(tr.map(r => [r.key, r.data])); settingsLoaded = true;
+}
+async function storeTask(key, value) {
+  if (SETTINGS_IN_EXCEL()) { await callFlow(FLOW_SETTINGS_URL, { Key: "task:" + key, Value: JSON.stringify(value) }); cache = null; }
+  else if (DATABASE_URL) await (await db()).query("INSERT INTO tracker_tasks (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2", [key, value]);
+  else if (!DEMO) throw Object.assign(new Error("Saving needs DATABASE_URL (or FLOW_SETTINGS_URL) set in Render."), { code: 400 });
+  TASKS[key] = value;
+}
+// Reassign a task (admin) and/or change its comment (anyone who may edit that step).
+async function saveTask(p, role, by) {
+  const [id, code] = String(p.key || "").split("|");
+  const col = Object.keys(COL_CODE).find(c => COL_CODE[c] === code);
+  if (!IDS.has(id) || !col || !(PLAN.plan[id] || {})[code]) throw Object.assign(new Error("Unknown task"), { code: 400 });
+  const cur = TASKS[p.key] || {}, next = { ...cur }, lines = [], m = META[id], owner = (effectivePlan()[id][code] || [])[1];
+  if (p.assignees !== undefined) {
+    if (role !== "admin") throw Object.assign(new Error("Only the admin login can reassign tasks."), { code: 403 });
+    const list = [...new Set((Array.isArray(p.assignees) ? p.assignees : []).map(x => String(x).trim().replace(/\s+/g, " ")).filter(x => x && x !== owner && x.length <= 60))];
+    const before = cur.assignees || [];
+    if (list.join("|") !== before.join("|")) { next.assignees = list;
+      lines.push(list.length ? `${STEP_LABEL[col]} reassigned to ${list.join(", ")} (owner ${owner} kept)` : `${STEP_LABEL[col]}: reassignment removed (owner ${owner})`); }
+  }
+  if (p.comment !== undefined) {
+    const isAssignee = role && role.startsWith("member:") && (cur.assignees || []).includes(role.slice(7));
+    if (!(role === "admin" || canEdit(role, id, col) || isAssignee)) throw Object.assign(new Error("Your login can't comment on this task."), { code: 403 });
+    const c = String(p.comment).slice(0, 500).trim();
+    if (c !== (cur.comment || "")) { next.comment = c; lines.push(`${STEP_LABEL[col]} comment: ${c || "(cleared)"}`); }
+  }
+  if (!lines.length) return { ok: true, task: cur };
+  next.at = nowIST(); next.by = by || roleLabel(role);
+  await storeTask(p.key, next);
+  await logEntries(lines.map(l => ({ When: next.at, By: next.by, Exam: m.Exam, Module: String(m.Module), Subject: m.Subject, Chapter: m.Chapter, ID: id, Changes: l })));
+  return { ok: true, task: next };
 }
 async function storeSetting(key, value) {
   if (SETTINGS_IN_EXCEL()) { await callFlow(FLOW_SETTINGS_URL, { Key: key, Value: JSON.stringify(value) }); cache = null; }
@@ -331,6 +378,76 @@ async function saveOwners(changes, by) {
     return { When: when, By: by || "Admin", Exam: l.exam, Module: "", Subject: subject, Chapter: "(owner change)", ID: "", Changes: `Owner of ${cn[code]}: ${l.before || "none"} → ${l.name}` }; }));
   return { ok: true, changed: lines.length };
 }
+async function savePeople(people, by) {
+  if (!people || typeof people !== "object") throw Object.assign(new Error("Nothing to save"), { code: 400 });
+  const next = {}, ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  for (const [n, e] of Object.entries(people)) {
+    const name = String(n).trim(), email = String(e || "").trim().toLowerCase();
+    if (!name) continue; if (email && !ok.test(email)) throw Object.assign(new Error(`"${email}" isn't an email address (${name}).`), { code: 400 });
+    if (email) next[name] = email;
+  }
+  await storeSetting("people", next);
+  await logEntries([{ When: nowIST(), By: by || "Admin", Exam: "", Module: "", Subject: "", Chapter: "(people)", ID: "", Changes: `Team emails updated (${Object.keys(next).length} people)` }]);
+  return { ok: true, count: Object.keys(next).length };
+}
+function taskCard(it, siteUrl, who) {
+  const lines = (it.lines || []).map(String).slice(0, 25);
+  const body = [
+    { type: "TextBlock", size: "Medium", weight: "Bolder", wrap: true, text: `Ranker Series tasks for ${who}` },
+    { type: "TextBlock", isSubtle: true, spacing: "None", wrap: true, text: `${it.count} pending as of ${String(it.date || "").slice(0, 20)}` },
+    ...lines.map(l => ({ type: "TextBlock", wrap: true, spacing: "Small", text: "• " + l })),
+  ];
+  if ((it.count || 0) > lines.length) body.push({ type: "TextBlock", isSubtle: true, wrap: true, text: `…and ${it.count - lines.length} more on the tracker.` });
+  return { type: "AdaptiveCard", $schema: "http://adaptivecards.io/schemas/adaptive-card.json", version: "1.4", body,
+    actions: [{ type: "Action.OpenUrl", title: "Open the tracker", url: siteUrl }], msteams: { width: "Full" } };
+}
+// Private messages: one request per person to the TEAMS_DM_URL workflow; the workflow posts the card to that person's chat with the Flow bot.
+async function sendTeamsDM(items, siteUrl, by) {
+  if (!TEAMS_DM_URL) throw Object.assign(new Error("Private Teams messages aren't set up yet: add TEAMS_DM_URL in Render."), { code: 400 });
+  if (!Array.isArray(items) || !items.length) throw Object.assign(new Error("No messages to send"), { code: 400 });
+  const results = [];
+  for (const it of items.slice(0, 60)) {
+    const name = String(it.name || "").slice(0, 60), email = SETTINGS.people[name] || "";
+    if (!email) { results.push({ name, ok: false, error: "no email" }); continue; }
+    const card = taskCard(it, siteUrl, name);
+    try {
+      const r = await fetch(TEAMS_DM_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, name, card: JSON.stringify(card),
+          type: "message", attachments: [{ contentType: "application/vnd.microsoft.card.adaptive", contentUrl: null, content: card }] }) });
+      results.push({ name, ok: r.ok, status: r.status });
+    } catch (e) { results.push({ name, ok: false, error: e.message }); }
+  }
+  const sent = results.filter(r => r.ok).length, noMail = results.filter(r => r.error === "no email").map(r => r.name);
+  await logEntries([{ When: nowIST(), By: by || "Admin", Exam: "", Module: "", Subject: "", Chapter: "(Teams)", ID: "", Changes: `Private task messages sent in Teams to ${sent} of ${results.length} people${noMail.length ? "; no email for " + noMail.join(", ") : ""}` }]);
+  return { ok: true, sent, results, noMail };
+}
+// One Adaptive Card per person, posted to the Teams channel through the Workflows webhook, with an @mention when the email is known.
+async function sendTeams(items, siteUrl, by) {
+  if (!TEAMS_WEBHOOK_URL) throw Object.assign(new Error("Teams isn't set up yet: add TEAMS_WEBHOOK_URL in Render."), { code: 400 });
+  if (!Array.isArray(items) || !items.length) throw Object.assign(new Error("No messages to send"), { code: 400 });
+  const results = [];
+  for (const it of items.slice(0, 60)) {
+    const name = String(it.name || "").slice(0, 60), email = SETTINGS.people[name] || "", lines = (it.lines || []).map(String).slice(0, 25);
+    const who = email ? `<at>${name}</at>` : name;
+    const body = [
+      { type: "TextBlock", size: "Medium", weight: "Bolder", wrap: true, text: `Ranker Series tasks for ${who}` },
+      { type: "TextBlock", isSubtle: true, spacing: "None", wrap: true, text: `${it.count} pending as of ${String(it.date || "").slice(0, 20)}` },
+      ...lines.map(l => ({ type: "TextBlock", wrap: true, spacing: "Small", text: "• " + l })),
+    ];
+    if ((it.count || 0) > lines.length) body.push({ type: "TextBlock", isSubtle: true, wrap: true, text: `…and ${it.count - lines.length} more on the tracker.` });
+    const card = { type: "AdaptiveCard", $schema: "http://adaptivecards.io/schemas/adaptive-card.json", version: "1.4", body,
+      actions: [{ type: "Action.OpenUrl", title: "Open the tracker", url: siteUrl }],
+      msteams: email ? { width: "Full", entities: [{ type: "mention", text: `<at>${name}</at>`, mentioned: { id: email, name } }] } : { width: "Full" } };
+    try {
+      const r = await fetch(TEAMS_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "message", attachments: [{ contentType: "application/vnd.microsoft.card.adaptive", contentUrl: null, content: card }] }) });
+      results.push({ name, ok: r.ok, status: r.status, mentioned: !!email });
+    } catch (e) { results.push({ name, ok: false, error: e.message }); }
+  }
+  const sent = results.filter(r => r.ok).length;
+  await logEntries([{ When: nowIST(), By: by || "Admin", Exam: "", Module: "", Subject: "", Chapter: "(Teams)", ID: "", Changes: `Task messages posted to Teams for ${sent} of ${results.length} people` }]);
+  return { ok: true, sent, results };
+}
 async function saveNotPlanned(changes, by) {
   if (!Array.isArray(changes) || !changes.length) throw Object.assign(new Error("Nothing to change"), { code: 400 });
   const next = { ...SETTINGS.notplanned }, lines = [];
@@ -349,24 +466,79 @@ async function saveNotPlanned(changes, by) {
     Changes: `${cn[l.code]} marked ${l.now ? "not planned" : "planned again"}` })));
   return { ok: true, changed: lines.length };
 }
+const SCOPE_RE = [/^(NEET|JEE)\|[1-6]$/, /^(NEET|JEE)\|[1-6]\|(Physics|Chemistry|Biology|Mathematics)$/, /^ID:([A-Z0-9]+)$/];
+function scopeLabel(sc) {
+  if (sc.startsWith("ID:")) { const m = META[sc.slice(3)]; return m ? `${m.Exam} M${m.Module} ${m.Subject} · ${m.Chapter}` : sc; }
+  const [e, mo, sb] = sc.split("|"); return `${e} Module ${mo}${sb ? " " + sb : ""}`;
+}
+function scopeValue(sc, code) {   // the date a scope currently resolves to (before this change)
+  if (sc.startsWith("ID:")) return rowPlanDate(META[sc.slice(3)], code);
+  const [e, mo, sb] = sc.split("|");
+  if (sb) { const o = SETTINGS.plandates[sc]; return (o && o[code]) || planDate(e, +mo, code); }
+  return planDate(e, +mo, code);
+}
+// changes: [{scope, code, date}] — date "" removes that level's own date (the level above applies again)
 async function savePlanDates(changes, by) {
   if (!Array.isArray(changes) || !changes.length) throw Object.assign(new Error("Nothing to change"), { code: 400 });
   const next = JSON.parse(JSON.stringify(SETTINGS.plandates)), lines = [];
-  for (const c of changes) {
-    const b = c.exam + "|" + c.module;
-    if (!BASE_DATES[b] || !BASE_DATES[b][c.code]) throw Object.assign(new Error("Unknown module or step"), { code: 400 });
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.date || ""))) throw Object.assign(new Error("Each planned date must be a date."), { code: 400 });
-    const before = planDate(c.exam, c.module, c.code);
-    if (before === c.date) continue;
-    next[b] = next[b] || {}; next[b][c.code] = c.date; lines.push({ ...c, before });
+  for (const c0 of changes) {
+    const c = { ...c0, scope: c0.scope || (c0.exam + "|" + c0.module) };
+    if (!SCOPE_RE.some(r => r.test(c.scope))) throw Object.assign(new Error("Unknown plan level: " + c.scope), { code: 400 });
+    if (c.scope.startsWith("ID:") && !IDS.has(c.scope.slice(3))) throw Object.assign(new Error("Unknown chapter"), { code: 400 });
+    if (!Object.values(COL_CODE).includes(c.code)) throw Object.assign(new Error("Unknown step"), { code: 400 });
+    const date = String(c.date || "");
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Object.assign(new Error("Each planned date must be a date."), { code: 400 });
+    if (SCOPE_RE[0].test(c.scope) && !date) throw Object.assign(new Error("A module's planned date can't be empty."), { code: 400 });
+    const before = scopeValue(c.scope, c.code), had = !!(next[c.scope] && next[c.scope][c.code]);
+    if (date) { if (had && next[c.scope][c.code] === date) continue; next[c.scope] = next[c.scope] || {}; next[c.scope][c.code] = date; }
+    else { if (!had) continue; delete next[c.scope][c.code]; if (!Object.keys(next[c.scope]).length) delete next[c.scope]; }
+    lines.push({ ...c, date, before });
   }
   if (!lines.length) return { ok: true, changed: 0 };
   await storeSetting("plandates", next);
-  const when = nowIST(), cn = CODE_NAME(), byBook = {};
-  for (const l of lines) (byBook[l.exam + "|" + l.module] = byBook[l.exam + "|" + l.module] || []).push(`${cn[l.code]}: ${nice(l.before)} → ${nice(l.date)}`);
-  await logEntries(Object.entries(byBook).map(([b, ch]) => { const [exam, module] = b.split("|");
-    return { When: when, By: by || "Admin", Exam: exam, Module: module, Subject: "All subjects", Chapter: "(planned dates)", ID: "", Changes: "Planned date " + ch.join("; ") }; }));
+  const when = nowIST(), cn = CODE_NAME(), by_ = {};
+  for (const l of lines) (by_[l.scope] = by_[l.scope] || []).push(l.date ? `${cn[l.code]}: ${nice(l.before)} → ${nice(l.date)}` : `${cn[l.code]}: own date removed`);
+  await logEntries(Object.entries(by_).map(([sc, ch]) => { const m = sc.startsWith("ID:") ? META[sc.slice(3)] : null, [e, mo, sb] = sc.split("|");
+    return { When: when, By: by || "Admin", Exam: m ? m.Exam : e, Module: String(m ? m.Module : mo), Subject: m ? m.Subject : (sb || "All subjects"),
+      Chapter: m ? m.Chapter : "(planned dates)", ID: m ? m.ID : "", Changes: "Planned date " + ch.join("; ") }; }));
   return { ok: true, changed: lines.length };
+}
+
+// ---------- one-time plan revisions (applied once, then remembered in settings) ----------
+const OBJ_AFTER_AIQC = ["O2", "O3", "O4", "O5", "OQ", "O6"], OBJ_ALL = ["O1", ...OBJ_AFTER_AIQC];
+const REVISIONS = [{
+  id: "2026-12-23 objective targets",
+  // Chemistry: revised Objective target per module (subject level)
+  subject: { "NEET|1|Chemistry": "2026-12-23", "NEET|2|Chemistry": "2026-12-25", "NEET|3|Chemistry": "2026-12-28", "NEET|4|Chemistry": "2026-12-29",
+             "NEET|5|Chemistry": "2026-12-30", "NEET|6|Chemistry": "2026-12-31",
+             "JEE|1|Chemistry": "2026-12-24", "JEE|2|Chemistry": "2026-12-26", "JEE|3|Chemistry": "2026-12-28", "JEE|4|Chemistry": "2026-12-29",
+             "JEE|5|Chemistry": "2026-12-30", "JEE|6|Chemistry": "2026-12-31" },
+  // NEET Physics: Objective AI QC already done; revised Objective target per chapter (first 3 chapters unchanged)
+  chapter: { N2P04: "2026-12-23", N3P06: "2026-12-23", N3P05: "2026-12-24", N4P08: "2026-12-24", N6P13: "2026-12-25", N6P12: "2026-12-27",
+             N4P07: "2026-12-28", N5P09: "2026-12-29", N5P10: "2026-12-30", N6P11: "2026-12-31", N6P14: "2026-12-31" },
+  aiqcDoneOn: "2026-12-22", by: "Likith (revised Objective targets)",
+}];
+let revisionsChecked = false;
+async function applyRevisions() {
+  if (revisionsChecked) return; revisionsChecked = true;
+  for (const rv of REVISIONS) {
+    if ((SETTINGS.revisions || {})[rv.id]) continue;
+    try {
+      const next = JSON.parse(JSON.stringify(SETTINGS.plandates));
+      for (const [sc, d] of Object.entries(rv.subject)) { next[sc] = next[sc] || {}; for (const c of OBJ_ALL) next[sc][c] = d; }
+      for (const [id, d] of Object.entries(rv.chapter)) { const sc = "ID:" + id; next[sc] = next[sc] || {}; for (const c of OBJ_AFTER_AIQC) next[sc][c] = d; }
+      await storeSetting("plandates", next);
+      const rows = Object.fromEntries((await getRows(true)).map(r => [r.ID, r]));
+      let marked = 0;
+      for (const id of Object.keys(rv.chapter)) {
+        if (rows[id] && rows[id]["O AI QC"]) continue;
+        await saveRow({ ID: id, values: { "O AI QC": rv.aiqcDoneOn }, changed: ["O AI QC"], holdChanged: false, by: rv.by }, "admin"); marked++;
+      }
+      await logEntries([{ When: nowIST(), By: rv.by, Exam: "", Module: "", Subject: "", Chapter: "(planned dates)", ID: "",
+        Changes: `Revised Objective targets: Chemistry for 12 modules; NEET Physics for ${Object.keys(rv.chapter).length} chapters (Objective AI QC marked done for ${marked})` }]);
+      await storeSetting("revisions", { ...(SETTINGS.revisions || {}), [rv.id]: nowIST() });
+    } catch (e) { console.error("Revision not applied:", rv.id, e.message); revisionsChecked = false; }
+  }
 }
 
 // ---------- auth ----------
@@ -418,15 +590,31 @@ http.createServer(async (req, res) => {
       const role = authed(req);
       if (!role) return send(res, 401, { error: "Sign in" });
       if (url.pathname === "/api/data" && req.method === "GET") {
-        const rows = await getRows(url.searchParams.get("fresh") === "1");
+        let rows = await getRows(url.searchParams.get("fresh") === "1");
         await loadSettings(url.searchParams.get("fresh") === "1");
+        if (!revisionsChecked) { await applyRevisions(); rows = await getRows(true); }
         return send(res, 200, { demo: DEMO, mode: MODE, role, roleLabel: roleLabel(role), canSync: role === "admin" && EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: effectivePlan(), owners: role === "admin" ? ownersTable() : undefined,
-          notplanned: SETTINGS.notplanned, settingsWritable: DEMO || !!DATABASE_URL || SETTINGS_IN_EXCEL(), signoff: effectiveSignoff(), today: nowIST().slice(0, 10) });
+          notplanned: SETTINGS.notplanned, tasks: TASKS, plandates: role === "admin" ? SETTINGS.plandates : undefined, baseDates: role === "admin" ? BASE_DATES : undefined, teamsReady: !!TEAMS_WEBHOOK_URL, teamsDmReady: !!TEAMS_DM_URL,
+          people: role === "admin" ? SETTINGS.people : undefined, settingsWritable: DEMO || !!DATABASE_URL || SETTINGS_IN_EXCEL(), signoff: effectiveSignoff(), today: nowIST().slice(0, 10) });
       }
       if (url.pathname === "/api/save" && req.method === "POST") {
         try { return send(res, 200, await saveRow(await readBody(req), role)); }
         catch (e) { if (e.code === 403 || e.code === 400) return send(res, e.code, { error: e.message }); throw e; }
       }
+    if ((url.pathname === "/api/people" || url.pathname === "/api/teams" || url.pathname === "/api/teamsdm") && req.method === "POST") {
+      if (role !== "admin") return send(res, 403, { error: "Only the admin login can do this." });
+      try { const b = await readBody(req);
+        if (url.pathname === "/api/people") return send(res, 200, await savePeople(b.people, b.by));
+        const site = (req.headers["x-forwarded-proto"] || "http") + "://" + req.headers.host;
+        if (url.pathname === "/api/teamsdm") return send(res, 200, await sendTeamsDM(b.items, site, b.by));
+        return send(res, 200, await sendTeams(b.items, site, b.by)); }
+      catch (e) { if (e.code === 400) return send(res, 400, { error: e.message }); throw e; }
+    }
+    if (url.pathname === "/api/task" && req.method === "POST") {
+      if (role === "view") return send(res, 403, { error: "This is a view-only login." });
+      try { const b = await readBody(req); return send(res, 200, await saveTask(b, role, b.by)); }
+      catch (e) { if (e.code === 400 || e.code === 403) return send(res, e.code, { error: e.message }); throw e; }
+    }
     if (url.pathname === "/api/owners" && req.method === "POST") {
       if (role !== "admin") return send(res, 403, { error: "Only the admin login can change owners." });
       try { const b = await readBody(req); return send(res, 200, await saveOwners(b.changes, b.by)); }
@@ -465,11 +653,18 @@ http.createServer(async (req, res) => {
       if (FLOW_SETTINGS_URL) {
         const { rows: st } = await (await db()).query("SELECT key, data FROM tracker_settings");
         for (const r of st) await callFlow(FLOW_SETTINGS_URL, { Key: r.key, Value: JSON.stringify(r.data) });
+        const { rows: tk } = await (await db()).query("SELECT key, data FROM tracker_tasks");
+        for (const r of tk) await callFlow(FLOW_SETTINGS_URL, { Key: "task:" + r.key, Value: JSON.stringify(r.data) });
       }
       cache = null;
       return send(res, 200, { ok: true, copied: n });
     }
       return send(res, 404, { error: "Not found" });
+    }
+    if (url.pathname === "/vendor/xlsx.js") {   // Excel writer for the Tasks download, served from here so no outside site is needed
+      try { const f = require.resolve("xlsx/dist/xlsx.full.min.js");
+        res.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "public, max-age=86400" }); return fs.createReadStream(f).pipe(res); }
+      catch { res.writeHead(404); return res.end(); }
     }
     if (url.pathname === "/healthz") return send(res, 200, { ok: true, demo: DEMO });
     // View-only link for external stakeholders: https://<site>/?key=<VIEW_KEY>
