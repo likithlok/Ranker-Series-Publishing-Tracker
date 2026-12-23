@@ -237,10 +237,16 @@ table.pjt td,table.pjt th{font-size:12.5px;padding:7px 10px}
 
 .pdc{display:flex;align-items:center;gap:2px} .pdc input{flex:1;min-width:0}
 .pdc .x{border:0;background:none;color:var(--sub);cursor:pointer;font-size:13px;padding:0 2px} .pdc .x:hover{color:var(--late)}
+.pdgrid td.locked{background:#f1f2f6;color:#1c2130;white-space:nowrap} .pdgrid td.locked .lock{font-size:11px;opacity:.7}
+.pdgrid td.aftercrc{background:#fde8e8} .pdgrid td.aftercrc input{color:#b42318;font-weight:600}
 .owndot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--brand);flex:none}
 .pdgrid td.pdone{background:var(--done-soft)}
 .pdt{display:flex;flex-direction:column;gap:3px;margin-top:6px} .pdt label{display:flex;justify-content:space-between;gap:6px;font-size:11px;font-weight:500;color:var(--sub)}
 .pdt input{border:1px solid var(--line);border-radius:5px;font-size:11px;padding:1px 2px;width:118px}
+
+.mytasks tr.fr th{background:#f7f7fc;padding:4px 6px;text-transform:none;letter-spacing:0;position:static}
+.mtf{width:100%;max-width:220px;border:1px solid var(--line);border-radius:6px;padding:3px 4px;font:inherit;font-size:12px;background:#fff}
+.mtf.on{border-color:var(--brand);background:#efecfb;font-weight:600} td.nowrap{white-space:nowrap} .mytasks .link{border:0;background:none;color:var(--brand);font-weight:600;cursor:pointer;margin-right:8px;padding:0}
 
 /* roles */
 .rolebadge{background:#fff;color:var(--brand);border-radius:20px;padding:4px 10px;font-weight:700;font-size:12px;white-space:nowrap}
@@ -872,10 +878,6 @@ function pdChange(i){
   const k=i.dataset.pd, code=k.slice(k.lastIndexOf("|")+1), scope=k.slice(0,k.lastIndexOf("|")), v=i.value;
   if(!v){ render(); return; }
   const old=pdVal(scope,code); pdSet(scope,code,v);
-  if(S.pdLevel==="module" && code==="F3" && old && v!==old && confirm(`Move every earlier step of ${scope.replace("|"," Module ")} by the same number of days as the CRC date?`)){
-    const delta=Math.round((Date.parse(v)-Date.parse(old))/86400000);
-    for(const st of STEPS){ if(st.code==="F3") continue; const cur=pdVal(scope,st.code); if(cur) pdSet(scope,st.code,addDays(cur,delta)); }
-  }
   const y=scrollY; render(); scrollTo(0,y);
 }
 function pdTarget(i){   // "Theory target" / "Objective target": one date for every unfinished step of that part
@@ -894,17 +896,20 @@ function viewPlanDates(){
     <div><span class="lbl">Subject</span><span class="seg">${BOOK_ORDER[f.exam].map(x=>`<button data-pdsubj="${x}" class="${f.subject===x?"on":""}">${x}</button>`).join("")}</span></div>`:""}
     ${lvl==="chapter"?`<div><span class="lbl">Modules</span><span class="seg">${[1,2,3,4,5,6].map(m=>`<button data-pdmod="${m}" class="${f.mods.includes(m)?"on":""}">${m}</button>`).join("")}</span></div>`:""}</div>`;
   const head=`<div class="ownhead"><div><h2 class="sec" style="margin-top:0">Planned finish dates</h2>
-      <p class="muted" style="margin:0">${lvl==="module"?"Dates for every chapter and book of a module. Changing a module's <b>CRC</b> offers to move all its earlier steps by the same number of days."
+      <p class="muted" style="margin:0">${lvl==="module"?"Dates for every chapter and book of a module. The final <b>CRC</b> dates are fixed; only the internal step dates can be revised."
         :lvl==="subject"?"Dates for one subject of a module. They replace the module's dates for that subject only."
         :"Dates for single chapters. They replace the subject's and module's dates for that chapter only."}
-        ${lvl!=="module"?` Use <b>Theory target</b> / <b>Objective target</b> to give all unfinished steps of that part one date. A <span class="owndot"></span> marks a date set at this level; × removes it, so the level above applies again.`:""} An orange cell is earlier than the step before it.</p></div>
+        ${lvl!=="module"?` Use <b>Theory target</b> / <b>Objective target</b> to give all unfinished steps of that part one date. A <span class="owndot"></span> marks a date set at this level; × removes it, so the level above applies again.`:""} An orange cell is earlier than the step before it; a red cell falls after the module's fixed CRC date.</p></div>
       <div class="ownact">${nEd?`<span class="muted">${nEd} ${nEd===1?"change":"changes"}</span><button class="iconbtn2" id="pddiscard">Discard</button>`:""}<button class="btn" id="pdsave" ${!nEd||S.pdBusy?"disabled":""}>${S.pdBusy?"Saving…":"Save"}</button></div></div>
     ${S.ownersWritable?"":`<div class="err">Plan changes can't be saved yet: add DATABASE_URL in Render.</div>`}`;
   const cell=(scope,st,idForDone)=>{ const k=`${scope}|${st.code}`, v=pdVal(scope,st.code), own=lvl!=="module"&&pdIsOwn(scope,st.code);
     const order=STEPS.filter(x=>x.track===st.track), i=order.indexOf(st), prev=i>0?pdVal(scope,order[i-1].code):"", warn=prev&&v&&v<prev;
     const done=idForDone&&valueOf(idForDone,st.col), np=idForDone&&isNP(idForDone,st.code);
+    const [ce,cm]=scope.startsWith("ID:")?[S.metaById[scope.slice(3)].Exam,S.metaById[scope.slice(3)].Module]:scope.split("|"), crc=modDateC(ce,+cm,"F3");
+    if(st.code==="F3") return `<td class="crc locked" title="Final CRC date: fixed"><div class="pdc"><span class="lock">🔒</span> <b>${fmt(crc)}</b></div></td>`;
+    const after=v&&crc&&v>crc&&!done;
     if(np) return `<td class="s-np"><div class="npl">Not planned</div></td>`;
-    return `<td class="${k in S.pdEdits?"chg":""} ${warn?"warn":""} ${st.code==="F3"?"crc":""} ${done?"pdone":""}" title="${done?"Finished "+fmt(done):warn?"Earlier than the step before it":""}">
+    return `<td class="${k in S.pdEdits?"chg":""} ${warn?"warn":""} ${after?"aftercrc":""} ${done?"pdone":""}" title="${done?"Finished "+fmt(done):after?"After the fixed CRC date ("+fmt(crc)+")":warn?"Earlier than the step before it":""}">
       <div class="pdc">${own?`<span class="owndot" title="Set at this level"></span>`:""}<input type="date" data-pd="${k}" value="${v}" ${S.ownersWritable?"":"disabled"}>${own?`<button class="x" data-pdclear="${k}" title="Remove this level's date">×</button>`:""}</div></td>`; };
   const targets=scope=>`<div class="pdt"><label>Theory target <input type="date" data-pdt="${scope}" data-part="Theory"></label><label>Objective target <input type="date" data-pdt="${scope}" data-part="Objective"></label></div>`;
   let table="";
@@ -1089,6 +1094,7 @@ function bindTaskList(){
   if($("#tlmsgs")) $("#tlmsgs").onclick=()=>{f.msgs=!f.msgs; re();};
   if($("#teamsall")) $("#teamsall").onclick=()=>sendAllTeams(S._msgBy||{});
   if($("#teamsdm")) $("#teamsdm").onclick=()=>sendAllDM(S._msgBy||{});
+
   document.querySelectorAll("[data-view-owners-emails]").forEach(b=>b.onclick=()=>{S.view="owners"; render(); setTimeout(()=>{const e=$("#emailcard"); if(e) e.scrollIntoView({behavior:"smooth"});},50);});
   document.querySelectorAll("[data-copymsg]").forEach(b=>b.onclick=async()=>{ const t=$("#msg_"+b.dataset.copymsg.replace(/\W/g,"_")); try{ await navigator.clipboard.writeText(t.value); }catch{ t.select(); document.execCommand("copy"); } toast(`Message for ${b.dataset.copymsg} copied`); });
   document.querySelectorAll("[data-reassign]").forEach(b=>b.onclick=()=>{f.editKey=b.dataset.reassign; re(); const i=document.getElementById("tladd_"+f.editKey); if(i) i.focus();});
@@ -1185,6 +1191,19 @@ function timelineChart(groups,pace){
   </svg><div class="legend" style="margin:6px 0 0"><span><b style="background:#6cc070"></b>Projected on or before CRC</span><span><b style="background:#e8590c"></b>Projected after CRC</span><span><b style="background:#1c2130;width:3px"></b>CRC date</span><span><b style="background:#3d2c8d;width:2px"></b>Today</span></div></div>`;
 }
 
+const MT_STATUS={done:"Done",late:"Overdue",soon:"Due soon",hold:"Current step",idle:"Upcoming"};
+function mtVal(c,x,raw){ const s=BY[x.code];
+  if(c==="book") return `${x.m.Exam} M${x.m.Module} · ${raw?x.m.Subject:esc(x.m.Subject)}${x.m.Book?" book":""}`;
+  if(c==="chapter") return raw?x.m.Chapter:esc(x.m.Chapter);
+  if(c==="step") return `${s.track==="Final book"?"":s.track+" · "}${s.name}`;
+  if(c==="status") return MT_STATUS[x.st]+(x.st!=="done"?(x.ready?" · Ready":" · Waiting"):"");
+  if(c==="plan") return x.plan; }
+function mtSelect(c,list){
+  list=list.filter(x=>Object.entries(S.mtf).every(([k,v])=>k===c||!v||mtVal(k,x,true)===v));
+  const vals=[...new Set(list.map(x=>mtVal(c,x,true)))];
+  if(c==="plan") vals.sort(); else if(c==="step"){ const o=STEPS.map(s=>`${s.track==="Final book"?"":s.track+" · "}${s.name}`); vals.sort((a,b)=>o.indexOf(a)-o.indexOf(b)); } else vals.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const cur=S.mtf[c]||"";
+  return `<select class="mtf ${cur?"on":""}" data-mtf="${c}"><option value="">All</option>${vals.map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(c==="plan"?fmt(v):v)}</option>`).join("")}</select>`; }
 function viewTasks(){
   if(!S.me) return `<div class="empty">Choose your name at the top to see the steps you own.</div>`;
   const list=[];
@@ -1195,6 +1214,7 @@ function viewTasks(){
   const k={pending:pend.length, late:pend.filter(x=>isLate(x.m.ID,x.code)).length, soon:pend.filter(x=>x.st==="soon").length, done:list.length-pend.length};
   let show = S.taskFilter==="late"?pend.filter(x=>isLate(x.m.ID,x.code)): S.taskFilter==="ready"?pend.filter(x=>x.ready): S.taskFilter==="done"?list.filter(x=>x.st==="done"):pend;
   show.sort((a,b)=>(b.ready-a.ready)||a.plan.localeCompare(b.plan)||a.m.ID.localeCompare(b.m.ID)||a.code.localeCompare(b.code));
+  const allShow=show; S.mtf=S.mtf||{}; for(const c of Object.keys(S.mtf)) if(S.mtf[c]) show=show.filter(x=>mtVal(c,x,true)===S.mtf[c]);
   const badge={done:["p-done","Done"],late:["p-late","Overdue"],soon:["p-soon","Due soon"],hold:["p-hold","Current step"],idle:["p-idle","Upcoming"]};
   return `<div class="kpis">
     <div class="kpi"><b>${k.pending}</b><span>Pending</span></div>
@@ -1202,11 +1222,13 @@ function viewTasks(){
     <div class="kpi"><b style="color:var(--soon)">${k.soon}</b><span>Due in next 2 days</span></div>
     <div class="kpi"><b style="color:var(--done)">${k.done}</b><span>Done</span></div></div>
   <div class="pick"><span class="seg">${[["pending","All pending"],["ready","Ready to start"],["late","Overdue"],["done","Done"]].map(([v,l])=>`<button data-tf="${v}" class="${S.taskFilter===v?"on":""}">${l}</button>`).join("")}</span></div>
-  ${show.length?`<table><thead><tr><th>Due</th><th>Book</th><th>Chapter</th><th>Step</th><th>Status</th><th>${S.taskFilter==="done"?"Finished":"Mark done"}</th></tr></thead><tbody>${
+  ${allShow.length?`<table class="mytasks"><thead><tr><th>Book</th><th>Chapter</th><th>Step</th><th>Status</th><th>Planned date</th><th>${S.taskFilter==="done"?"Finished":"Mark done"}</th></tr>
+    <tr class="fr">${["book","chapter","step","status","plan"].map(c=>`<th>${mtSelect(c,allShow)}</th>`).join("")}<th>${Object.values(S.mtf).some(Boolean)?`<button class="link" id="mtclear">Clear filters</button>`:""}<span class="muted" style="font-weight:500">${show.length} shown</span></th></tr></thead><tbody>${show.length?"":`<tr><td colspan="6" class="muted" style="text-align:center;padding:18px">No steps match these filters.</td></tr>`}${
     show.slice(0,400).map(x=>{const s=BY[x.code], v=valueOf(x.m.ID,s.col);
-      return `<tr><td>${fmt(x.plan)}</td><td>${x.m.Exam} M${x.m.Module} · ${esc(x.m.Subject)}${x.m.Book?" book":""}</td>
-      <td>${esc(x.m.Chapter)}</td><td>${s.track==="Final book"?"":s.track+" · "}${s.name}</td>
+      return `<tr><td>${mtVal("book",x)}</td>
+      <td>${esc(x.m.Chapter)}</td><td>${mtVal("step",x)}</td>
       <td><span class="pill ${badge[x.st][0]}">${badge[x.st][1]}</span> ${x.st!=="done"?(x.ready?`<span class="ready">Ready</span>`:`<span class="wait">Waiting on earlier step</span>`):""}</td>
+      <td class="nowrap">${fmt(x.plan)}</td>
       <td>${x.st==="done"?`${fmt(v)} ${daysLate(x.m.ID,x.code)?`<span class="pill p-late">${daysLate(x.m.ID,x.code)}d late</span>`:`<span class="pill p-done">On time</span>`}`:canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" max="${S.today}" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
   }</tbody></table>`:`<div class="empty">Nothing here. ${S.taskFilter==="pending"?"All your steps are done.":""}</div>`}`;
 }
@@ -1239,6 +1261,8 @@ function bind(){
     if(b.dataset.mod!=="all") b.ondblclick=()=>{ S.mods=[+b.dataset.mod]; render(); }; });
   document.querySelectorAll("[data-subj]").forEach(b=>b.onclick=()=>{S.subject=b.dataset.subj; render();});
   document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{S.taskFilter=b.dataset.tf; render();});
+  document.querySelectorAll("select[data-mtf]").forEach(el=>el.onchange=()=>{ S.mtf[el.dataset.mtf]=el.value; const y=scrollY; render(); scrollTo(0,y); });
+  if($("#mtclear")) $("#mtclear").onclick=()=>{ S.mtf={}; render(); };
   document.querySelectorAll("input[data-col]").forEach(i=>i.onchange=()=>setEdit(i.dataset.id,i.dataset.col,i.value));
   document.querySelectorAll("button.tdy").forEach(b=>b.onclick=()=>setEdit(b.dataset.id,b.dataset.col,S.today));
   document.querySelectorAll("select[data-hold]").forEach(s=>s.onchange=()=>setEdit(s.dataset.hold,"hold",s.value));

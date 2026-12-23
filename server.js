@@ -486,6 +486,7 @@ async function savePlanDates(changes, by) {
     if (!SCOPE_RE.some(r => r.test(c.scope))) throw Object.assign(new Error("Unknown plan level: " + c.scope), { code: 400 });
     if (c.scope.startsWith("ID:") && !IDS.has(c.scope.slice(3))) throw Object.assign(new Error("Unknown chapter"), { code: 400 });
     if (!Object.values(COL_CODE).includes(c.code)) throw Object.assign(new Error("Unknown step"), { code: 400 });
+    if (c.code === "F3") throw Object.assign(new Error("The final CRC dates are fixed and can't be changed. Only the internal step dates can be revised."), { code: 400 });
     const date = String(c.date || "");
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Object.assign(new Error("Each planned date must be a date."), { code: 400 });
     if (SCOPE_RE[0].test(c.scope) && !date) throw Object.assign(new Error("A module's planned date can't be empty."), { code: 400 });
@@ -517,6 +518,15 @@ const REVISIONS = [{
   chapter: { N2P04: "2026-12-23", N3P06: "2026-12-23", N3P05: "2026-12-24", N4P08: "2026-12-24", N6P13: "2026-12-25", N6P12: "2026-12-27",
              N4P07: "2026-12-28", N5P09: "2026-12-29", N5P10: "2026-12-30", N6P11: "2026-12-31", N6P14: "2026-12-31" },
   aiqcDoneOn: "2026-12-22", by: "Likith (revised Objective targets)",
+}, {
+  id: "2026-12-23 team emails", by: "Likith (team emails)",
+  // Work emails for Teams; added only for names that don't have one yet
+  people: { "Sri Vishnupriya": "vishnupriya.vangaru@infinitylearn.com", "Prakhar Verma": "prakhar.verma@infinitylearn.com",
+    "Irshad": "irshad.alam@infinitylearn.com", "Neelima Kalisetty": "neelima.kalisetty@infinitylearn.com", "Vasudevarao Y V": "vasudevarao.yv@infinitylearn.com",
+    "Srinivas Rao K": "srinivasrao.kalpagur@infinitylearn.com", "Muralikrishna": "muralikrishna@infinitylearn.com", "Likith": "likith.l@infinitylearn.com",
+    "Mythili Abburi": "mythili.abburi@infinitylearn.com", "N Venkateswara Rao": "venkateswararao.n@infinitylearn.com", "Sahil Kumar": "sahil.kumar@infinitylearn.com",
+    "Shaikh Nida Sharieff": "shaikhnida.sharieff@infinitylearn.com", "Gowri Paidipalli": "gowri.paidipalli@infinitylearn.com", "Santoshi": "santoshi.t@infinitylearn.com",
+    "Anil Nethi": "anilkumar.nethi@infinitylearn.com", "Ravi": "ravi.t@infinitylearn.com" },
 }];
 let revisionsChecked = false;
 async function applyRevisions() {
@@ -524,6 +534,14 @@ async function applyRevisions() {
   for (const rv of REVISIONS) {
     if ((SETTINGS.revisions || {})[rv.id]) continue;
     try {
+      if (rv.people) {
+        const next = { ...SETTINGS.people }; let added = 0;
+        for (const [n, e] of Object.entries(rv.people)) if (!next[n]) { next[n] = e; added++; }
+        await storeSetting("people", next);
+        await logEntries([{ When: nowIST(), By: rv.by, Exam: "", Module: "", Subject: "", Chapter: "(people)", ID: "", Changes: `Team emails added for ${added} people` }]);
+        await storeSetting("revisions", { ...(SETTINGS.revisions || {}), [rv.id]: nowIST() });
+        continue;
+      }
       const next = JSON.parse(JSON.stringify(SETTINGS.plandates));
       for (const [sc, d] of Object.entries(rv.subject)) { next[sc] = next[sc] || {}; for (const c of OBJ_ALL) next[sc][c] = d; }
       for (const [id, d] of Object.entries(rv.chapter)) { const sc = "ID:" + id; next[sc] = next[sc] || {}; for (const c of OBJ_AFTER_AIQC) next[sc][c] = d; }
