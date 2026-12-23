@@ -252,6 +252,11 @@ table.pjt td,table.pjt th{font-size:12.5px;padding:7px 10px}
 .doneby{display:block;margin-top:2px;font-size:10.5px;color:var(--sub);border:0;background:none;padding:0;max-width:120px;cursor:pointer}
 select.dbsel{display:block;width:100%;font-size:10.5px;margin-top:3px;max-width:150px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--sub);padding:1px 2px} select.dbsel.set{color:#6d28d9;font-weight:600;border-color:#c4b5fd;background:#f5f3ff} .pl.dbt{color:#6d28d9}
 
+.navbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#e8590c;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;margin-left:3px}
+.ibt td{vertical-align:top} .ibmsg{font-style:italic;color:#3b4256;max-width:320px} .ibnote{font-size:11.5px;color:#b45309;margin-top:2px} tr.ibwarn{background:#fffbeb}
+.ibhelp{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px} .ibhelp summary{cursor:pointer;font-weight:600}
+.ibhelp pre{background:#f6f7fb;border-radius:8px;padding:10px;font-size:12.5px;white-space:pre-wrap}
+
 /* roles */
 .rolebadge{background:#fff;color:var(--brand);border-radius:20px;padding:4px 10px;font-weight:700;font-size:12px;white-space:nowrap}
 .rolebadge.view{background:#fde68a;color:#7a5210}
@@ -375,7 +380,7 @@ async function load(fresh){
     else if(S.role.startsWith("dept:")){ const d=S.role.slice(5); S.people=[...new Set(deptCells(d).map(x=>S.plan[x.r.ID]?.[x.code]?.[1]).filter(Boolean))].sort(); if(!S.dept) S.dept=d; }
     if(S.me && !S.people.includes(S.me)) S.me="";
     if(isViewer() && ["update","tasks"].includes(S.view)) S.view="progress";
-    if((S.view==="owners"||S.view==="plandates") && S.role!=="admin") S.view="progress";
+    if((S.view==="owners"||S.view==="plandates"||S.view==="inbox") && S.role!=="admin") S.view="progress";
     S.tasks=j.tasks||{}; S.plandatesRaw=j.plandates||{}; S.baseDates=j.baseDates||{}; S.emails=j.people||{}; S.teamsReady=!!j.teamsReady; S.teamsDmReady=!!j.teamsDmReady;
     S.owners=j.owners||[]; S.ownersWritable=!!j.settingsWritable; S.notplanned=j.notplanned||{};
     render();
@@ -495,10 +500,10 @@ function render(){
       </div>
     </div>
     <nav>
-      ${[["progress","Progress"],["level","Module level"],["projection","Projection"],["dept",isViewer()?"Departments":"My department"],["update","Update dates"],["tasklist","Tasks"],["tasks","My tasks"],["activity","Activity"],["owners","Owners & steps"],["plandates","Plan dates"]].filter(([k])=>!(isViewer()&&(k==="update"||k==="tasks"))&&!((k==="owners"||k==="plandates")&&S.role!=="admin")).map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}</button>`).join("")}
+      ${[["progress","Progress"],["level","Module level"],["projection","Projection"],["dept",isViewer()?"Departments":"My department"],["update","Update dates"],["tasklist","Tasks"],["tasks","My tasks"],["activity","Activity"],["inbox","Teams inbox"],["owners","Owners & steps"],["plandates","Plan dates"]].filter(([k])=>!(isViewer()&&(k==="update"||k==="tasks"))&&!((k==="owners"||k==="plandates"||k==="inbox")&&S.role!=="admin")).map(([k,l])=>`<button data-view="${k}" class="${S.view===k?"on":""}">${l}${k==="inbox"&&S.data.inboxPending?` <span class="navbadge">${S.data.inboxPending}</span>`:""}</button>`).join("")}
     </nav>
   </header>
-  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="projection"?viewProjection():S.view==="tasklist"?viewTaskList():S.view==="dept"?viewDept():S.view==="activity"?viewActivity():S.view==="owners"?viewOwners():S.view==="plandates"?viewPlanDates():S.view==="update"?viewUpdate():viewTasks()}</main>
+  <main>${S.error?`<div class="err">${esc(S.error)}</div>`:""}${S.view==="progress"?viewProgress():S.view==="level"?viewLevel():S.view==="projection"?viewProjection():S.view==="tasklist"?viewTaskList():S.view==="dept"?viewDept():S.view==="activity"?viewActivity():S.view==="owners"?viewOwners():S.view==="plandates"?viewPlanDates():S.view==="inbox"?viewInbox():S.view==="update"?viewUpdate():viewTasks()}</main>
   <div class="toast" id="toast"></div>
   <div class="savebar ${dirty&&!isViewer()?"show":""}"><div class="in">
     <span>${dirty} ${dirty===1?"chapter":"chapters"} changed</span>
@@ -925,6 +930,50 @@ async function saveOwners(){
        if(npc.length){ n+=(await api("/api/notplanned",{changes:npc,by:S.me||"Admin"})).changed; S.npEdits={}; }
        S.ownBusy=false; S.log=null; await load(true); toast(n?`Saved ${n} ${n===1?"change":"changes"}`:"No changes"); }
   catch(e){ S.ownBusy=false; render(); toast(e.message,true); }
+}
+/* ---------- Teams inbox (admin): "Done: ..." messages from the group chat, saved only when approved ---------- */
+async function loadInbox(){ try{ const j=await api("/api/inbox"); S.ib.items=j.items||[]; S.ib.ready=j.ready; }catch(e){ if(e.message==="signin") return; S.ib.items=[]; toast(e.message,true); } if(S.view==="inbox") render(); }
+function viewInbox(){
+  const f=S.ib=S.ib||{items:null,show:"pending",sel:{},dates:{}};
+  if(f.items===null){ loadInbox(); return `<div class="empty">Loading the Teams inbox…</div>`; }
+  const cnt=st=>f.items.filter(x=>x.status===st).length;
+  const list=f.items.filter(x=>f.show==="all"||x.status===f.show);
+  const tabs=[["pending","Waiting for approval"],["unmatched","Couldn't match"],["approved","Approved"],["rejected","Rejected"],["all","All"]];
+  const nSel=Object.keys(f.sel).filter(k=>f.sel[k]&&list.some(x=>x.key===k)).length;
+  const head=`<div class="ownhead"><div><h2 class="sec" style="margin-top:0">Updates from the Teams group chat</h2>
+      <p class="muted" style="margin:0">Each <b>Done: …</b> line posted in the group chat is matched to a chapter and step and waits here. Nothing changes in the tracker until you approve it. Approving saves the date and, if the sender isn't the owner, records them as <b>Done by</b>.</p></div>
+      <button class="iconbtn2" id="ibref">↻ Refresh</button></div>
+    ${f.ready?"":`<div class="err">The Teams workflow isn't connected yet: add TEAMS_INBOX_KEY in Render and set up the workflow (see the setup steps).</div>`}
+    <div class="pick"><span class="seg">${tabs.map(([v,l])=>`<button data-ibshow="${v}" class="${f.show===v?"on":""}">${l}${v!=="all"?` <small>${cnt(v)}</small>`:""}</button>`).join("")}</span>
+      ${f.show==="pending"&&list.length?`<button class="btn" id="ibapprove" ${nSel?"":"disabled"}>Approve ${nSel||""} selected</button><button class="iconbtn2" id="ibreject" ${nSel?"":"disabled"}>Reject selected</button>`:""}
+      ${f.show==="unmatched"&&list.length?`<button class="iconbtn2" id="ibreject" ${nSel?"":"disabled"}>Dismiss selected</button>`:""}</div>`;
+  if(!list.length) return head+`<div class="empty">${f.show==="pending"?"Nothing waiting. New Done: messages from the group chat appear here.":"Nothing here."}</div>`+ibHelp();
+  const sel=f.show==="pending"||f.show==="unmatched";
+  const row=x=>{ const own=x.owner&&x.from!==x.owner;
+    return `<tr class="${x.current&&x.status==="pending"?"ibwarn":""}">${sel?`<td><input type="checkbox" data-ibsel="${esc(x.key)}" ${f.sel[x.key]?"checked":""}></td>`:""}
+      <td class="nw">${esc(String(x.at).slice(8,10))} ${MON[+String(x.at).slice(5,7)-1]||""} · ${esc(String(x.at).slice(11,16))}</td>
+      <td><b>${esc(x.from)}</b></td><td class="ibmsg">“${esc(x.line)}”</td>
+      <td>${x.ID?`${esc(x.label)}${own?`<div class="muted" style="font-size:11.5px">Owner ${esc(x.owner)} · will show as done by ${esc(x.from)}</div>`:""}${x.note?`<div class="ibnote">⚠ ${esc(x.note)}</div>`:""}`:`<span class="latec">${esc(x.error||"")}</span>`}</td>
+      <td class="nw">${x.ID?(x.status==="pending"?`<input type="date" max="${S.today}" value="${esc(f.dates[x.key]||x.date)}" data-ibdate="${esc(x.key)}">`:fmt(x.date)):""}
+        ${x.current&&x.status==="pending"?`<div class="ibnote">Already has ${fmt(x.current)}; approving replaces it</div>`:""}</td>
+      <td>${x.status==="approved"?`<span class="pill p-done">Approved</span><div class="muted" style="font-size:11px">by ${esc(x.doneBy||"")}</div>`:x.status==="rejected"?`<span class="pill p-idle">${x.ID?"Rejected":"Dismissed"}</span>`:x.status==="unmatched"?`<span class="pill p-late">Couldn't match</span>`:`<span class="pill p-hold">Waiting</span>`}</td></tr>`; };
+  return head+`<div class="tlwrap"><table class="tlt ibt"><thead><tr>${sel?`<th><input type="checkbox" id="ibselall" title="Select all" ${list.every(x=>f.sel[x.key])?"checked":""}></th>`:""}<th>Received</th><th>From</th><th>Message</th><th>Matched to</th><th>Date finished</th><th>Status</th></tr></thead>
+    <tbody>${list.slice(0,400).map(row).join("")}</tbody></table></div>`+ibHelp();
+}
+function ibHelp(){ return `<details class="ibhelp"><summary>How the team should write updates in the group chat</summary>
+  <p>One update per line, starting with <b>Done:</b> — exam, subject, chapter, then the part and step. The date is the day of the message unless one is given.</p>
+  <pre>Done: NEET Physics Nuclei - Objective SME Review
+Done: JEE M2 Chemistry book - Cover page on 22 Dec
+Done: NEET M1 Physics all chapters - Objective AI QC yesterday
+Done: NEET EMI - Objective PDF QC 21/12</pre>
+  <p class="muted">Short names like EMI, MCM, AC, RO and WO work for Physics. Module can be left out when the chapter name is clear. Say Theory or Objective for AI QC, SME Review and Correction. Book steps: Book ID & QR, Cover page, Full book QC, Ready for publishing. Other messages in the chat are ignored.</p></details>`; }
+async function ibAct(action){
+  const f=S.ib, keys=Object.keys(f.sel).filter(k=>f.sel[k]&&f.items.some(x=>x.key===k&&x.status===(f.show==="unmatched"?"unmatched":"pending")));
+  if(!keys.length) return;
+  if(action==="approve"&&needName()){ render(); return; }
+  try{ const r=await api("/api/inbox",{action,keys,dates:f.dates,by:S.me||"Admin"}); f.sel={}; S.log=null; await load(true); await loadInbox();
+    toast(r.errors&&r.errors.length?`Saved ${r.approved}; ${r.errors.length} couldn't be saved: ${r.errors[0]}`:action==="approve"?`Approved and saved ${r.approved} ${r.approved===1?"update":"updates"}`:`${r.rejected} removed from the list`, !!(r.errors&&r.errors.length)); }
+  catch(e){ toast(e.message,true); }
 }
 /* ---------- Plan dates (admin): module, subject or chapter level; the most specific date wins ---------- */
 const pdRaw=()=>S.plandatesRaw||{};
@@ -1366,6 +1415,14 @@ function bind(){
     ovSet(scope,code,v===above?"":v); reOw(); });
   document.querySelectorAll("[data-ovclear]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ovclear, at=k.lastIndexOf("|"); ovSet(k.slice(0,at),k.slice(at+1),""); reOw(); });
   if($("#ovsave")) $("#ovsave").onclick=saveOwnerLevels;
+  if(S.ib){ const f=S.ib, reIb=()=>{const y=scrollY; render(); scrollTo(0,y);};
+    document.querySelectorAll("[data-ibshow]").forEach(b=>b.onclick=()=>{f.show=b.dataset.ibshow; f.sel={}; reIb();});
+    document.querySelectorAll("[data-ibsel]").forEach(c=>c.onchange=()=>{f.sel[c.dataset.ibsel]=c.checked; reIb();});
+    document.querySelectorAll("[data-ibdate]").forEach(i=>i.onchange=()=>{ if(i.value&&i.value>S.today){ toast("That date is in the future.",true); i.value=f.dates[i.dataset.ibdate]||""; return; } f.dates[i.dataset.ibdate]=i.value; });
+    if($("#ibselall")) $("#ibselall").onchange=e=>{ for(const x of f.items.filter(x=>x.status===f.show)) f.sel[x.key]=e.target.checked; reIb(); };
+    if($("#ibapprove")) $("#ibapprove").onclick=()=>ibAct("approve");
+    if($("#ibreject")) $("#ibreject").onclick=()=>ibAct("reject");
+    if($("#ibref")) $("#ibref").onclick=()=>{ f.items=null; load(true); }; }
   document.querySelectorAll("select[data-doneby]").forEach(el=>el.onchange=async()=>{ const k=el.dataset.doneby, [id,code]=k.split("|"), owner=(S.plan[id]?.[code]||[])[1];
     if(await saveTaskExtra(k,{doneBy:el.value===owner?"":el.value})) toast(el.value===owner?`${BY[code].name}: done by the owner, ${owner}`:`${BY[code].name} marked as done by ${el.value}`); });
   if($("#ovdiscard")) $("#ovdiscard").onclick=()=>{S.ovEdits={}; reOw();};

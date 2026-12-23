@@ -7,13 +7,15 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const inbox = require("./inbox");
 
 const PORT = process.env.PORT || 3000;
 const FLOW_GET_URL = process.env.FLOW_GET_URL || "";
 const FLOW_SAVE_URL = process.env.FLOW_SAVE_URL || "";
 const FLOW_SETTINGS_URL = process.env.FLOW_SETTINGS_URL || "";
 const TEAMS_WEBHOOK_URL = process.env.TEAMS_WEBHOOK_URL || "";
-const TEAMS_DM_URL = process.env.TEAMS_DM_URL || "";   // Teams workflow that sends each person a private 1:1 message from the Flow bot   // Teams Workflows webhook: posts the daily task messages into a channel  // third flow: keeps admin settings (owners, not planned, plan dates) in tblSettings in Excel
+const TEAMS_DM_URL = process.env.TEAMS_DM_URL || "";
+const TEAMS_INBOX_KEY = process.env.TEAMS_INBOX_KEY || "";   // secret the Teams "read the group chat" workflow sends with each message   // Teams workflow that sends each person a private 1:1 message from the Flow bot   // Teams Workflows webhook: posts the daily task messages into a channel  // third flow: keeps admin settings (owners, not planned, plan dates) in tblSettings in Excel
 // ---------- who can sign in, and what they may change ----------
 // Set these in Render > Environment. Leave a department's password empty to turn that login off.
 const TEAM_PASSWORD = process.env.TEAM_PASSWORD || "";                 // older setting: acts as the admin password
@@ -92,6 +94,7 @@ function rowOwner(r, code) { const ov = SETTINGS.ownerov, a = ov["ID:" + r.ID], 
 let TASKS = {};
 const taskAssignees = (id, code) => ((TASKS[id + "|" + code] || {}).assignees || []);
 let effCache = null;
+let INBOX = {};   // updates read from the Teams group chat, waiting for the admin: key "<message id>#<line>"
 function ownerOf(subject, code, exam) { const o = SETTINGS.owners[subject + "|" + code]; return (o && o[exam]) || (BASE_OWNERS[subject + "|" + code] || {})[exam] || ""; }
 // Planned dates can be set for a whole module ("NEET|1"), one subject of a module ("NEET|1|Physics")
 // or one chapter/book row ("ID:N1P01"). The most specific one wins.
@@ -177,6 +180,7 @@ async function openDb() {
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_log (id SERIAL PRIMARY KEY, data JSONB NOT NULL)");
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_settings (key TEXT PRIMARY KEY, data JSONB NOT NULL)");
   await pool.query("CREATE TABLE IF NOT EXISTS tracker_tasks (key TEXT PRIMARY KEY, data JSONB NOT NULL)");
+  await pool.query("CREATE TABLE IF NOT EXISTS tracker_inbox (key TEXT PRIMARY KEY, data JSONB NOT NULL)");
   for (const r of PLAN.rows) await pool.query("INSERT INTO tracker_rows (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [r.ID, blankRow(r.ID)]);
   // One-time move: book steps saved on the old one-book-per-module rows go to each subject's own book.
   const BOOK_COLS = ["Book ID & QR", "Cover Page", "Full Book QC", "Ready for Publishing"];
@@ -250,10 +254,10 @@ async function getRows(force) {
   const list = Array.isArray(out) ? out : asList(out && (out.rows || out.value || out.body));
   if (out && !Array.isArray(out) && out.log !== undefined) logCache = normLog(asList(out.log));
   if (out && !Array.isArray(out) && out.settings !== undefined && SETTINGS_IN_EXCEL()) {
-    const o = {}, t = {};
+    const o = {}, t = {}, ib = {};
     for (const r of asList(out.settings)) { try { if (!r.Key) continue; const v = JSON.parse(r.Value || "{}");
-      if (String(r.Key).startsWith("task:")) t[String(r.Key).slice(5)] = v; else o[r.Key] = v; } catch {} }
-    applySettings(o); TASKS = t;
+      if (String(r.Key).startsWith("task:")) t[String(r.Key).slice(5)] = v; else if (String(r.Key).startsWith("inbox:")) ib[String(r.Key).slice(6)] = v; else o[r.Key] = v; } catch {} }
+    applySettings(o); TASKS = t; INBOX = ib;
   }
   cache = normalise(list); cacheAt = Date.now();
   return cache;
@@ -266,7 +270,9 @@ async function loadSettings(force) {
   const { rows } = await (await db()).query("SELECT key, data FROM tracker_settings");
   applySettings(Object.fromEntries(rows.map(r => [r.key, r.data])));
   const { rows: tr } = await (await db()).query("SELECT key, data FROM tracker_tasks");
-  TASKS = Object.fromEntries(tr.map(r => [r.key, r.data])); settingsLoaded = true;
+  TASKS = Object.fromEntries(tr.map(r => [r.key, r.data]));
+  const { rows: ir } = await (await db()).query("SELECT key, data FROM tracker_inbox");
+  INBOX = Object.fromEntries(ir.map(r => [r.key, r.data])); settingsLoaded = true;
 }
 async function storeTask(key, value) {
   if (SETTINGS_IN_EXCEL()) { await callFlow(FLOW_SETTINGS_URL, { Key: "task:" + key, Value: JSON.stringify(value) }); cache = null; }
@@ -304,6 +310,66 @@ async function saveTask(p, role, by) {
   await storeTask(p.key, next);
   await logEntries(lines.map(l => ({ When: next.at, By: next.by, Exam: m.Exam, Module: String(m.Module), Subject: m.Subject, Chapter: m.Chapter, ID: id, Changes: l })));
   return { ok: true, task: next };
+}
+// ---------- Inbox: "Done: ..." lines from the Teams group chat, saved only after the admin approves ----------
+async function storeInbox(key, value) {
+  if (SETTINGS_IN_EXCEL()) { await callFlow(FLOW_SETTINGS_URL, { Key: "inbox:" + key, Value: JSON.stringify(value) }); cache = null; }
+  else if (DATABASE_URL) await (await db()).query("INSERT INTO tracker_inbox (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2", [key, value]);
+  else if (!DEMO) throw Object.assign(new Error("Saving needs DATABASE_URL (or FLOW_SETTINGS_URL) set in Render."), { code: 400 });
+  INBOX[key] = value;
+}
+function senderName(name, email) {
+  const e = String(email || "").toLowerCase().trim();
+  if (e) { const hit = Object.entries(SETTINGS.people).find(([, v]) => String(v).toLowerCase() === e); if (hit) return hit[0]; }
+  const n = String(name || "").trim(), team = teamNames(), low = n.toLowerCase();
+  const exact = team.find(t => t.toLowerCase() === low); if (exact) return exact;
+  const nw = low.split(/\s+/).filter(w => w.length > 2);
+  const best = team.map(t => ({ t, hit: t.toLowerCase().split(/\s+/).filter(w => w.length > 2 && nw.includes(w)).length })).sort((a, b) => b.hit - a.hit)[0];
+  return best && best.hit ? best.t : n || e || "Someone";
+}
+const stepTitle = code => STEP_LABEL[Object.keys(COL_CODE).find(c => COL_CODE[c] === code)] || code;
+function itemLabel(id, code) { const r = META[id]; return `${r.Exam} M${r.Module} ${r.Subject} · ${r.Book ? "Book" : r.Chapter} · ${stepTitle(code)}`; }
+async function receiveTeams(b) {
+  const msgId = String(b.messageId || b.id || "").slice(0, 120) || crypto.randomBytes(6).toString("hex");
+  if (Object.keys(INBOX).some(k => k.startsWith(msgId + "#"))) return { ok: true, duplicate: true, reply: "" };
+  const lines = inbox.doneLines(b.html || b.text || b.body || "");
+  if (!lines.length) return { ok: true, items: 0, reply: "" };   // ordinary chat: ignored
+  const t = b.time ? new Date(b.time) : new Date();
+  const msgDate = new Date((isNaN(t) ? Date.now() : t.getTime()) + 5.5 * 3600000).toISOString().slice(0, 10), today = nowIST().slice(0, 10);
+  const from = senderName(b.from, b.email), at = nowIST(), plan = effectivePlan(), out = [];
+  let n = 0;
+  for (const [i, line] of lines.slice(0, 30).entries()) {
+    const r = inbox.parseLine(line, msgDate, PLAN.rows, (id, code) => !!(PLAN.plan[id] || {})[code] && (plan[id][code] || [])[2] !== "np");
+    const ids = r.many || (r.ID ? [r.ID] : []);
+    if (r.date && r.date > today) { r.error = `${nice(r.date)} is in the future`; ids.length = 0; }
+    if (!ids.length) { await storeInbox(`${msgId}#${i}`, { at, from, email: b.email || "", line, msgDate, status: "unmatched", error: r.error || "couldn't read this" }); out.push(`✗ "${line}": ${r.error || "couldn't read this"}`); continue; }
+    for (const [j, id] of ids.entries()) {
+      const col = Object.keys(COL_CODE).find(c => COL_CODE[c] === r.code), cur = ((await getRows()).find(x => x.ID === id) || {})[col] || "";
+      await storeInbox(`${msgId}#${i}${ids.length > 1 ? "." + j : ""}`, { at, from, email: b.email || "", line, msgDate, status: "pending", ID: id, code: r.code, date: r.date, current: cur, owner: (plan[id][r.code] || [])[1] || "", note: r.note || "" });
+      n++;
+    }
+    out.push(`✓ ${ids.length > 1 ? ids.length + " chapters: " + ids.map(id => META[id].Chapter).join(", ") + " · " + stepTitle(r.code) : itemLabel(ids[0], r.code)} (${nice(r.date)})${r.note ? " – note: " + r.note : ""}`);
+  }
+  return { ok: true, items: n, reply: `Thanks ${from.split(" ")[0]}. Sent to the tracker for approval:\n` + out.join("\n") };
+}
+function inboxList() { return Object.entries(INBOX).map(([key, v]) => ({ key, ...v, label: v.ID ? itemLabel(v.ID, v.code) : "" })).sort((a, b) => String(b.at).localeCompare(String(a.at)) || a.key.localeCompare(b.key)); }
+async function actInbox(b, by) {
+  const keys = Array.isArray(b.keys) ? b.keys.filter(k => INBOX[k]) : [];
+  if (!keys.length) throw Object.assign(new Error("Nothing selected"), { code: 400 });
+  const res = { approved: 0, rejected: 0, errors: [] }, when = nowIST();
+  for (const k of keys) {
+    const e = INBOX[k];
+    if (b.action === "reject") { if (e.status !== "approved") { await storeInbox(k, { ...e, status: "rejected", doneAt: when, doneBy: by }); res.rejected++; } continue; }
+    if (b.action !== "approve" || e.status !== "pending") continue;
+    const date = (b.dates && b.dates[k]) || e.date, col = Object.keys(COL_CODE).find(c => COL_CODE[c] === e.code);
+    try {
+      await saveRow({ ID: e.ID, values: { [col]: date }, changed: [col], holdChanged: false, by: `${e.from} via Teams (approved by ${by})` }, "admin");
+      const owner = (effectivePlan()[e.ID][e.code] || [])[1];
+      if (e.from && e.from !== owner && teamNames().includes(e.from)) await saveTask({ key: e.ID + "|" + e.code, doneBy: e.from }, "admin", `${by} (from Teams)`);
+      await storeInbox(k, { ...e, date, status: "approved", doneAt: when, doneBy: by }); res.approved++;
+    } catch (err) { res.errors.push(`${itemLabel(e.ID, e.code)}: ${err.message}`); }
+  }
+  return { ok: true, ...res };
 }
 async function storeSetting(key, value) {
   if (SETTINGS_IN_EXCEL()) { await callFlow(FLOW_SETTINGS_URL, { Key: key, Value: JSON.stringify(value) }); cache = null; }
@@ -645,6 +711,13 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/logout" && req.method === "POST") {
       return send(res, 200, { ok: true }, { "Set-Cookie": "rs=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" });
     }
+    if (url.pathname === "/api/teams-in" && req.method === "POST") {   // called by the Teams workflow, not by a browser
+      const k = url.searchParams.get("key") || req.headers["x-tracker-key"] || "";
+      if (!TEAMS_INBOX_KEY || k.length !== TEAMS_INBOX_KEY.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(TEAMS_INBOX_KEY)))
+        return send(res, 403, { error: "Wrong or missing key" });
+      try { await getRows(); await loadSettings(); return send(res, 200, await receiveTeams(await readBody(req))); }
+      catch (e) { return send(res, e.code || 500, { error: e.message, reply: "The tracker couldn't read this message: " + e.message }); }
+    }
     if (url.pathname.startsWith("/api/")) {
       const role = authed(req);
       if (!role) return send(res, 401, { error: "Sign in" });
@@ -653,7 +726,7 @@ http.createServer(async (req, res) => {
         await loadSettings(url.searchParams.get("fresh") === "1");
         if (!revisionsChecked) { await applyRevisions(); rows = await getRows(true); }
         return send(res, 200, { demo: DEMO, mode: MODE, role, roleLabel: roleLabel(role), canSync: role === "admin" && EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: effectivePlan(), owners: role === "admin" ? ownersTable() : undefined, ownerov: role === "admin" ? SETTINGS.ownerov : undefined, team: role && role !== "view" ? teamNames() : undefined,
-          notplanned: SETTINGS.notplanned, tasks: TASKS, plandates: role === "admin" ? SETTINGS.plandates : undefined, baseDates: role === "admin" ? BASE_DATES : undefined, teamsReady: !!TEAMS_WEBHOOK_URL, teamsDmReady: !!TEAMS_DM_URL,
+          notplanned: SETTINGS.notplanned, tasks: TASKS, plandates: role === "admin" ? SETTINGS.plandates : undefined, baseDates: role === "admin" ? BASE_DATES : undefined, teamsReady: !!TEAMS_WEBHOOK_URL, teamsDmReady: !!TEAMS_DM_URL, inboxReady: !!TEAMS_INBOX_KEY, inboxPending: role === "admin" ? Object.values(INBOX).filter(v => v.status === "pending" || v.status === "unmatched").length : undefined,
           people: role === "admin" ? SETTINGS.people : undefined, settingsWritable: DEMO || !!DATABASE_URL || SETTINGS_IN_EXCEL(), signoff: effectiveSignoff(), today: nowIST().slice(0, 10) });
       }
       if (url.pathname === "/api/save" && req.method === "POST") {
@@ -673,6 +746,13 @@ http.createServer(async (req, res) => {
       if (role === "view") return send(res, 403, { error: "This is a view-only login." });
       try { const b = await readBody(req); return send(res, 200, await saveTask(b, role, b.by)); }
       catch (e) { if (e.code === 400 || e.code === 403) return send(res, e.code, { error: e.message }); throw e; }
+    }
+    if (url.pathname === "/api/inbox") {
+      if (role !== "admin") return send(res, 403, { error: "Only the admin login can see the Teams inbox." });
+      await getRows(); await loadSettings();
+      if (req.method === "GET") return send(res, 200, { items: inboxList(), ready: !!TEAMS_INBOX_KEY });
+      try { const b = await readBody(req); return send(res, 200, await actInbox(b, b.by || "Admin")); }
+      catch (e) { return send(res, e.code || 500, { error: e.message }); }
     }
     if (url.pathname === "/api/owners" && req.method === "POST") {
       if (role !== "admin") return send(res, 403, { error: "Only the admin login can change owners." });
