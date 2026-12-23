@@ -76,7 +76,18 @@ for (const r of PLAN.rows) for (const [code, v] of Object.entries(PLAN.plan[r.ID
   const k = r.Subject + "|" + code; BASE_OWNERS[k] = BASE_OWNERS[k] || {}; BASE_OWNERS[k][r.Exam] = v[1];
   const b = r.Exam + "|" + r.Module; BASE_DATES[b] = BASE_DATES[b] || {}; BASE_DATES[b][code] = v[0];
 }
-const SETTINGS = { owners: {}, notplanned: {}, plandates: {}, people: {}, revisions: {} };   // people: name -> work email (for Teams)
+const SETTINGS = { owners: {}, ownerov: {}, notplanned: {}, plandates: {}, people: {}, revisions: {} };
+// ownerov: owners for one module of a subject ("NEET|1|Physics") or one chapter/book row ("ID:N1P01"), per step: { T1: "Name" }.
+// The most specific one wins: chapter, then module, then the subject-wide owner.
+const TEAM = ["Anil Nethi", "Gowri Paidipalli", "Irshad", "Likith", "Muralikrishna", "Mythili Abburi", "N Venkateswara Rao", "Neelima Kalisetty",
+  "Prakhar Verma", "Ravi", "Sahil Kumar", "Santoshi", "Shaikh Nida Sharieff", "Sri Vishnupriya", "Srinivas Rao K", "Vasudevarao Y V"];
+function teamNames() { const s = new Set(TEAM);
+  for (const k of Object.keys(BASE_OWNERS)) for (const e of ["NEET", "JEE"]) { const n = ownerOf(...k.split("|"), e); if (n) s.add(n); }
+  for (const o of Object.values(SETTINGS.ownerov)) for (const n of Object.values(o)) if (n) s.add(n);
+  for (const n of Object.keys(SETTINGS.people)) s.add(n);
+  return [...s].sort((a, b) => a.localeCompare(b)); }
+function rowOwner(r, code) { const ov = SETTINGS.ownerov, a = ov["ID:" + r.ID], b = ov[r.Exam + "|" + r.Module + "|" + r.Subject];
+  return (a && a[code]) || (b && b[code]) || ownerOf(r.Subject, code, r.Exam); }   // people: name -> work email (for Teams)
 // Per-task extras: people the task is reassigned to (the owner is kept) and a comment. Key: "<row ID>|<step code>".
 let TASKS = {};
 const taskAssignees = (id, code) => ((TASKS[id + "|" + code] || {}).assignees || []);
@@ -95,7 +106,7 @@ function effectivePlan() {
   const out = {};
   for (const r of PLAN.rows) { out[r.ID] = {};
     for (const code of Object.keys(PLAN.plan[r.ID] || {})) {
-      const e = [rowPlanDate(r, code), ownerOf(r.Subject, code, r.Exam)];
+      const e = [rowPlanDate(r, code), rowOwner(r, code)];
       if (isNotPlanned(r.Subject, code, r.Exam)) e.push("np");
       out[r.ID][code] = e; } }
   return (effCache = out);
@@ -112,7 +123,7 @@ function expandAllSubjects(key, obj) {
   }
   return out;
 }
-function applySettings(obj) { for (const k of Object.keys(SETTINGS)) if (obj && obj[k] && typeof obj[k] === "object") SETTINGS[k] = k === "plandates" ? obj[k] : expandAllSubjects(k, obj[k]); effCache = null; }
+function applySettings(obj) { for (const k of Object.keys(SETTINGS)) if (obj && obj[k] && typeof obj[k] === "object") SETTINGS[k] = (k === "plandates" || k === "ownerov") ? obj[k] : expandAllSubjects(k, obj[k]); effCache = null; }
 function ownersTable() {
   return Object.keys(BASE_OWNERS).map(k => { const [subject, code] = k.split("|");
     return { key: k, subject, code, NEET: BASE_OWNERS[k].NEET !== undefined ? ownerOf(subject, code, "NEET") : null, JEE: BASE_OWNERS[k].JEE !== undefined ? ownerOf(subject, code, "JEE") : null }; });
@@ -276,6 +287,12 @@ async function saveTask(p, role, by) {
     if (list.join("|") !== before.join("|")) { next.assignees = list;
       lines.push(list.length ? `${STEP_LABEL[col]} reassigned to ${list.join(", ")} (owner ${owner} kept)` : `${STEP_LABEL[col]}: reassignment removed (owner ${owner})`); }
   }
+  if (p.doneBy !== undefined) {
+    const isAssignee = role && role.startsWith("member:") && (cur.assignees || []).includes(role.slice(7));
+    if (!(role === "admin" || canEdit(role, id, col) || isAssignee)) throw Object.assign(new Error("Your login can't change who did this step."), { code: 403 });
+    const d = String(p.doneBy || "").trim().replace(/\s+/g, " ").slice(0, 60), val = d === owner ? "" : d;
+    if (val !== (cur.doneBy || "")) { next.doneBy = val; lines.push(val ? `${STEP_LABEL[col]} done by ${val} (owner ${owner})` : `${STEP_LABEL[col]}: done by the owner (${owner})`); }
+  }
   if (p.comment !== undefined) {
     const isAssignee = role && role.startsWith("member:") && (cur.assignees || []).includes(role.slice(7));
     if (!(role === "admin" || canEdit(role, id, col) || isAssignee)) throw Object.assign(new Error("Your login can't comment on this task."), { code: 403 });
@@ -362,6 +379,7 @@ async function saveRow(p, role) {
 const CODE_NAME = () => Object.fromEntries(Object.entries(COL_CODE).map(([c, code]) => [code, STEP_LABEL[c]]));
 async function saveOwners(changes, by) {
   if (!Array.isArray(changes) || !changes.length) throw Object.assign(new Error("Nothing to change"), { code: 400 });
+  if (changes.some(c => c.scope)) return saveOwnerScopes(changes, by);
   const next = JSON.parse(JSON.stringify(SETTINGS.owners)), lines = [];
   for (const c of changes) {
     const k = c.subject + "|" + c.code, exam = c.exam, name = String(c.owner || "").trim().replace(/\s+/g, " ");
@@ -376,6 +394,29 @@ async function saveOwners(changes, by) {
   const when = nowIST(), cn = CODE_NAME();
   await logEntries(lines.map(l => { const [subject, code] = l.k.split("|");
     return { When: when, By: by || "Admin", Exam: l.exam, Module: "", Subject: subject, Chapter: "(owner change)", ID: "", Changes: `Owner of ${cn[code]}: ${l.before || "none"} → ${l.name}` }; }));
+  return { ok: true, changed: lines.length };
+}
+// Module / chapter owners: [{ scope: "NEET|1|Physics" | "ID:N1P01", code, owner }]; owner "" removes that level's own owner.
+async function saveOwnerScopes(changes, by) {
+  const next = JSON.parse(JSON.stringify(SETTINGS.ownerov)), lines = [], cn = CODE_NAME();
+  for (const c of changes) {
+    const scope = String(c.scope || ""), code = String(c.code || ""), name = String(c.owner || "").trim().replace(/\s+/g, " ");
+    let rows, exam, module, subject, chapter = "";
+    if (scope.startsWith("ID:")) { const r = META[scope.slice(3)]; if (!r) throw Object.assign(new Error("Unknown chapter"), { code: 400 }); rows = [r]; exam = r.Exam; module = r.Module; subject = r.Subject; chapter = r.Chapter; }
+    else { [exam, module, subject] = scope.split("|"); rows = PLAN.rows.filter(r => r.Exam === exam && String(r.Module) === module && r.Subject === subject); }
+    if (!rows.length || !rows.some(r => (PLAN.plan[r.ID] || {})[code])) throw Object.assign(new Error("Unknown step for " + scope), { code: 400 });
+    if (name.length > 60) throw Object.assign(new Error("Names can be up to 60 characters."), { code: 400 });
+    const own = (next[scope] || {})[code] || "";
+    if (own === name) continue;
+    const before = scope.startsWith("ID:") ? rowOwner(rows[0], code) : (own || ownerOf(subject, code, exam));
+    if (name) { next[scope] = next[scope] || {}; next[scope][code] = name; } else if (next[scope]) { delete next[scope][code]; if (!Object.keys(next[scope]).length) delete next[scope]; }
+    lines.push({ exam, module, subject, chapter: chapter || "(owner change)", id: scope.startsWith("ID:") ? scope.slice(3) : "",
+      text: `Owner of ${cn[code]}${chapter ? "" : ` for Module ${module}`}: ${before || "none"} → ${name || "back to the " + (scope.startsWith("ID:") ? "module's" : "subject's") + " owner"}` });
+  }
+  if (!lines.length) return { ok: true, changed: 0 };
+  await storeSetting("ownerov", next);
+  const when = nowIST();
+  await logEntries(lines.map(l => ({ When: when, By: by || "Admin", Exam: l.exam, Module: String(l.module), Subject: l.subject, Chapter: l.chapter, ID: l.id, Changes: l.text })));
   return { ok: true, changed: lines.length };
 }
 async function savePeople(people, by) {
@@ -611,7 +652,7 @@ http.createServer(async (req, res) => {
         let rows = await getRows(url.searchParams.get("fresh") === "1");
         await loadSettings(url.searchParams.get("fresh") === "1");
         if (!revisionsChecked) { await applyRevisions(); rows = await getRows(true); }
-        return send(res, 200, { demo: DEMO, mode: MODE, role, roleLabel: roleLabel(role), canSync: role === "admin" && EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: effectivePlan(), owners: role === "admin" ? ownersTable() : undefined,
+        return send(res, 200, { demo: DEMO, mode: MODE, role, roleLabel: roleLabel(role), canSync: role === "admin" && EXCEL && !!DATABASE_URL, rows, meta: PLAN.rows, plan: effectivePlan(), owners: role === "admin" ? ownersTable() : undefined, ownerov: role === "admin" ? SETTINGS.ownerov : undefined, team: role && role !== "view" ? teamNames() : undefined,
           notplanned: SETTINGS.notplanned, tasks: TASKS, plandates: role === "admin" ? SETTINGS.plandates : undefined, baseDates: role === "admin" ? BASE_DATES : undefined, teamsReady: !!TEAMS_WEBHOOK_URL, teamsDmReady: !!TEAMS_DM_URL,
           people: role === "admin" ? SETTINGS.people : undefined, settingsWritable: DEMO || !!DATABASE_URL || SETTINGS_IN_EXCEL(), signoff: effectiveSignoff(), today: nowIST().slice(0, 10) });
       }

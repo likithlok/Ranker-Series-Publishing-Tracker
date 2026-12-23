@@ -248,6 +248,10 @@ table.pjt td,table.pjt th{font-size:12.5px;padding:7px 10px}
 .mtf{width:100%;max-width:220px;border:1px solid var(--line);border-radius:6px;padding:3px 4px;font:inherit;font-size:12px;background:#fff}
 .mtf.on{border-color:var(--brand);background:#efecfb;font-weight:600} td.nowrap{white-space:nowrap} .mytasks .link{border:0;background:none;color:var(--brand);font-weight:600;cursor:pointer;margin-right:8px;padding:0}
 
+.owgrid td input.own{width:100%;min-width:118px;font-size:12px;padding:3px 4px} .owgrid td.hit{background:#fff4c2}
+.doneby{display:block;margin-top:2px;font-size:10.5px;color:var(--sub);border:0;background:none;padding:0;max-width:120px;cursor:pointer}
+select.dbsel{display:block;width:100%;font-size:10.5px;margin-top:3px;max-width:150px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--sub);padding:1px 2px} select.dbsel.set{color:#6d28d9;font-weight:600;border-color:#c4b5fd;background:#f5f3ff} .pl.dbt{color:#6d28d9}
+
 /* roles */
 .rolebadge{background:#fff;color:var(--brand);border-radius:20px;padding:4px 10px;font-weight:700;font-size:12px;white-space:nowrap}
 .rolebadge.view{background:#fde68a;color:#7a5210}
@@ -365,6 +369,8 @@ async function load(fresh){
     S.role=j.role||"admin"; S.roleLabel=j.roleLabel||"";
     S.metaById=Object.fromEntries(j.meta.map(r=>[r.ID,r]));
     S.people = [...new Set([...Object.values(j.plan).flatMap(p=>Object.values(p).map(x=>x[1])), ...Object.values(j.tasks||{}).flatMap(t=>t.assignees||[])])].sort();
+    S.team=[...new Set([...(j.team||[]),...S.people])].sort((a,b)=>a.localeCompare(b)); S.ownerovRaw=j.ownerov||{};
+    if(S.role==="admin") S.people=S.team.slice();
     if(S.role.startsWith("member:")){ S.me=S.role.slice(7); }
     else if(S.role.startsWith("dept:")){ const d=S.role.slice(5); S.people=[...new Set(deptCells(d).map(x=>S.plan[x.r.ID]?.[x.code]?.[1]).filter(Boolean))].sort(); if(!S.dept) S.dept=d; }
     if(S.me && !S.people.includes(S.me)) S.me="";
@@ -709,6 +715,15 @@ function viewDept(){
   </tbody></table>${show.length>200?`<p class="muted">Showing the first 200 of ${show.length}.</p>`:""}`:`<div class="empty">Nothing here.</div>`}`;
 }
 
+const doneByOf=(id,code)=>((S.tasks||{})[id+"|"+code]||{}).doneBy||"";
+function doneByHtml(id,st){   // who actually did a finished step, when it wasn't the owner
+  const v=valueOf(id,st.col); if(!v) return "";
+  const owner=(S.plan[id]?.[st.code]||[])[1]||"", db=doneByOf(id,st.code);
+  if(!canEditC(id,st.col)||isViewer()) return db?`<div class="pl dbt">Done by <b>${esc(db)}</b></div>`:"";
+  const names=[owner,...(S.team||[]).filter(n=>n!==owner)];
+  if(db&&!names.includes(db)) names.push(db);
+  return `<select class="dbsel ${db?"set":""}" data-doneby="${id}|${st.code}" title="Who actually did this step. Change it if someone other than the owner finished it.">${names.map(n=>`<option value="${esc(n)}" ${n===(db||owner)?"selected":""}>${n===owner?"By "+esc(n):"Done by "+esc(n)}</option>`).join("")}</select>`;
+}
 function stepBox(id,code){
   const s=BY[code], v=valueOf(id,s.col), st=stepState(id,code), p=S.plan[id]?.[code]||[];
   if(st==="np") return `<div class="step s-np"><div class="n"><span>${s.name}</span></div><div class="pl">Not planned</div></div>`;
@@ -717,6 +732,7 @@ function stepBox(id,code){
     <div class="o" title="${esc(p[1])}">${esc(p[1]||"")}</div>
     <div class="row">${canEditC(id,s.col)?`<input type="date" max="${S.today}" value="${v}" data-id="${id}" data-col="${esc(s.col)}"><button class="tdy" data-id="${id}" data-col="${esc(s.col)}" title="Set to today">Today</button>`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}</div>
     <div class="pl ${isLate(id,code)?"late":""}">${v?(daysLate(id,code)?`Done · ${daysLate(id,code)}d late`:"Done on time"):st==="hold"?"In progress":"Plan "+fmt(p[0])}${isLate(id,code)?" · overdue":""}</div>
+    ${doneByHtml(id,s)}
   </div>`;
 }
 function holdSel(id,steps){
@@ -770,7 +786,7 @@ function gridView(rows){
     if(stt==="np") return `<td class="c s-np" title="Not planned for this subject"><div class="npl">Not planned</div></td>`;
     const chg=S.edits[id] && st.col in S.edits[id];
     return `<td class="c s-${stt} ${stt==="done"&&daysLate(id,st.code)?"s-dlate":""} ${chg?"chg":""}" title="${esc(st.track+" · "+st.name+" · "+(p[1]||""))}">${canEditC(id,st.col)?`<input type="date" max="${S.today}" value="${v}" data-id="${id}" data-col="${esc(st.col)}">`:`<input type="date" value="${v}" disabled title="Your login can't change this step">`}
-      <div class="pl">${stt==="done"?(daysLate(id,st.code)?`Done · ${daysLate(id,st.code)}d late`:"Done on time"):stt==="hold"?"In progress"+(isLate(id,st.code)?" · late":""):"Plan "+fmt(p[0])+(stt==="late"?" · late":"")}</div></td>`; };
+      <div class="pl">${stt==="done"?(daysLate(id,st.code)?`Done · ${daysLate(id,st.code)}d late`:"Done on time"):stt==="hold"?"In progress"+(isLate(id,st.code)?" · late":""):"Plan "+fmt(p[0])+(stt==="late"?" · late":"")}</div>${doneByHtml(id,st)}</td>`; };
   return `<div class="gridwrap"><table class="grid"><thead>
     <tr class="grp"><th class="ch"></th><th colspan="${th.length}">Theory</th><th colspan="${ob.length}">Objective</th></tr>
     <tr class="cols"><th class="ch">Chapter<span class="sub">and its current step</span></th>${th.map(head).join("")}${ob.map(head).join("")}</tr></thead><tbody>
@@ -817,10 +833,58 @@ function downloadLog(){
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"})); a.download="ranker-tracker-activity-log.csv"; a.click();
 }
 
+/* Owners at module and chapter level: the most specific owner wins (chapter, module, then the subject-wide owner) */
+function subjOwner(exam,sb,code){ const o=(S.owners||[]).find(x=>x.key===sb+"|"+code); return (o&&o[exam])||""; }
+function ovOwnRaw(scope,code){ return ((S.ownerovRaw||{})[scope]||{})[code]||""; }
+function ovEff(scope,code){ const k=scope+"|"+code; if(k in S.ovEdits&&S.ovEdits[k]) return S.ovEdits[k];
+  if(scope.startsWith("ID:")){ const r=S.metaById[scope.slice(3)], own=k in S.ovEdits?"":ovOwnRaw(scope,code); return own||ovEff(`${r.Exam}|${r.Module}|${r.Subject}`,code); }
+  const [e,,sb]=scope.split("|"), own=k in S.ovEdits?"":ovOwnRaw(scope,code); return own||subjOwner(e,sb,code); }
+function ovIsOwn(scope,code){ const k=scope+"|"+code; return k in S.ovEdits?!!S.ovEdits[k]:!!ovOwnRaw(scope,code); }
+function ovSet(scope,code,val){ const k=scope+"|"+code, cur=ovOwnRaw(scope,code); val=(val||"").trim().replace(/\s+/g," ");
+  if(val===cur) delete S.ovEdits[k]; else S.ovEdits[k]=val; }
+function viewOwnersLevel(){
+  const lvl=S.ownLevel, f=S.ownf, nEd=Object.keys(S.ovEdits).length;
+  const subs=BOOK_ORDER[f.exam];
+  const bar=`<div class="pick"><div><span class="lbl">Exam</span><span class="seg">${["NEET","JEE"].map(e=>`<button data-owexam="${e}" class="${f.exam===e?"on":""}">${e}</button>`).join("")}</span></div>
+    <div><span class="lbl">Subject</span><span class="seg">${subs.map(x=>`<button data-owsubj="${x}" class="${f.subject===x?"on":""}">${x}</button>`).join("")}</span></div>
+    <div><span class="lbl">Modules</span><span class="seg">${[1,2,3,4,5,6].map(m=>`<button data-owmod="${m}" class="${f.mods.includes(m)?"on":""}">${m}</button>`).join("")}</span></div>
+    <div><span class="lbl">Part</span><span class="seg">${["All","Theory","Objective","Book"].map(x=>`<button data-owpart="${x}" class="${f.part===x?"on":""}">${x}</button>`).join("")}</span></div>
+    <input class="sel" id="owq" placeholder="Find a person" value="${esc(f.q)}" style="min-width:160px"></div>`;
+  const partOk=st=>f.part==="All"||(f.part==="Book"?st.track==="Final book":st.track===f.part);
+  const cols=(lvl==="module"?STEPS:CHAP_STEPS).filter(partOk);
+  const rows=lvl==="module"?f.mods.map(m=>({scope:`${f.exam}|${m}|${f.subject}`,label:`<b>${f.exam}</b> Module ${m}`}))
+    :S.meta.filter(r=>!r.Book&&r.Exam===f.exam&&r.Subject===f.subject&&f.mods.includes(r.Module)).sort((a,b)=>a.Module-b.Module).map(r=>({scope:"ID:"+r.ID,label:`${esc(r.Chapter)}<span class="sub">Module ${r.Module}</span>`,id:r.ID}));
+  const q=f.q.trim().toLowerCase();
+  const cell=(r,st)=>{ const k=r.scope+"|"+st.code;
+    if(r.id&&isNP(r.id,st.code)) return `<td class="s-np"><div class="npl">Not planned</div></td>`;
+    const v=ovEff(r.scope,st.code), own=ovIsOwn(r.scope,st.code), hit=q&&v.toLowerCase().includes(q);
+    return `<td class="${k in S.ovEdits?"chg":""} ${hit?"hit":""}"><div class="pdc">${own?`<span class="owndot" title="Set at this level"></span>`:""}<input class="own" list="peoplelist" data-ov="${esc(k)}" value="${esc(v)}" ${S.ownersWritable?"":"disabled"}>${own?`<button class="x" data-ovclear="${esc(k)}" title="Remove; the ${lvl==="chapter"?"module's":"subject's"} owner applies again">×</button>`:""}</div></td>`; };
+  const th=cols.filter(s=>s.track==="Theory").length, ob=cols.filter(s=>s.track==="Objective").length, bk=cols.filter(s=>s.track==="Final book").length;
+  return bar+`<div class="ownhead"><div><p class="muted" style="margin:0">${lvl==="module"?"An owner set here applies to every chapter of that module for this subject.":"An owner set here applies to that chapter only."}
+      Type or pick a name; a <span class="owndot"></span> marks an owner set at this level, and × removes it so the level above applies again. Filled-in names show who owns the step now.</p></div>
+    <div class="ownact">${nEd?`<span class="muted">${nEd} ${nEd===1?"change":"changes"}</span><button class="iconbtn2" id="ovdiscard">Discard</button>`:""}<button class="btn" id="ovsave" ${!nEd||S.ownBusy?"disabled":""}>${S.ownBusy?"Saving…":"Save"}</button></div></div>
+    <div class="gridwrap"><table class="grid pdgrid owgrid"><thead>
+      <tr class="grp"><th class="ch"></th>${th?`<th colspan="${th}">Theory</th>`:""}${ob?`<th colspan="${ob}">Objective</th>`:""}${bk?`<th colspan="${bk}">Book</th>`:""}</tr>
+      <tr class="cols"><th class="ch">${lvl==="module"?"Module":"Chapter"}</th>${cols.map(st=>`<th>${msName(st)}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map(r=>`<tr><td class="ch">${r.label}</td>${cols.map(st=>cell(r,st)).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+async function saveOwnerLevels(){
+  const changes=Object.entries(S.ovEdits).map(([k,owner])=>({scope:k.slice(0,k.lastIndexOf("|")),code:k.slice(k.lastIndexOf("|")+1),owner}));
+  S.ownBusy=true; render();
+  try{ const r=await api("/api/owners",{changes,by:S.me||"Admin"}); S.ovEdits={}; S.ownBusy=false; S.log=null; await load(true); toast(r.changed?`Saved ${r.changed} owner ${r.changed===1?"change":"changes"}`:"No changes"); }
+  catch(e){ S.ownBusy=false; render(); toast(e.message,true); }
+}
 function viewOwners(){
+  S.ownLevel=S.ownLevel||"subject"; S.ownf=S.ownf||{exam:"NEET",subject:"Physics",mods:[1,2,3,4,5,6],part:"All",q:""}; S.ovEdits=S.ovEdits||{};
+  const names=[...new Set([...(S.team||[]),...S.people,...Object.values(S.ownEdits),...Object.values(S.ovEdits)])].filter(Boolean).sort((a,b)=>a.localeCompare(b));
+  const top=`<div class="pick"><div><span class="lbl">Owners for</span><span class="seg">${[["subject","Whole subject"],["module","One module"],["chapter","One chapter"]].map(([v,l])=>`<button data-owlvl="${v}" class="${S.ownLevel===v?"on":""}">${l}</button>`).join("")}</span></div></div>
+    <datalist id="peoplelist">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
+  if(S.ownLevel!=="subject") return top+`<h2 class="sec" style="margin-top:6px">Step owners by ${S.ownLevel}</h2>`+viewOwnersLevel()+emailCard();
+  return top+viewOwnersSubject();
+}
+function viewOwnersSubject(){
   const SUBJ_ORDER=["Physics","Chemistry","Biology","Mathematics"];
   const byKey=Object.fromEntries(S.owners.map(o=>[o.key,o]));
-  const names=[...new Set([...S.people, ...Object.values(S.ownEdits)])].filter(Boolean).sort();
   const nEd=Object.keys(S.ownEdits).length+Object.keys(S.npEdits).length;
   const cell=(o,exam)=>{ if(o[exam]===null||o[exam]===undefined) return `<td class="na">–</td>`;
     const k=o.key+"|"+exam, v=k in S.ownEdits?S.ownEdits[k]:o[exam];
@@ -832,7 +896,7 @@ function viewOwners(){
       <p class="muted" style="margin:0">Change a name, or tick <b>Not planned</b> for a step a subject doesn't need (for example CMS Corrections for Biology), then press <b>Save</b>. Not-planned steps are left out of progress, overdue counts and task lists, and nobody can enter dates for them. Changes are recorded in Activity.</p></div>
       <div class="ownact">${nEd?`<span class="muted">${nEd} ${nEd===1?"change":"changes"}</span><button class="iconbtn2" id="owndiscard">Discard</button>`:""}<button class="btn" id="ownsave" ${!nEd||S.ownBusy?"disabled":""}>${S.ownBusy?"Saving…":"Save"}</button></div></div>
     ${S.ownersWritable?"":`<div class="err">Owner changes can't be saved yet: add DATABASE_URL (or FLOW_OWNERS_URL) in Render.</div>`}
-    <datalist id="peoplelist">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+    <p class="muted" style="margin:0 0 10px;font-size:12.5px">These owners apply to all modules. To give one module or one chapter a different owner, choose <b>One module</b> or <b>One chapter</b> above.</p>
     <div class="owngrid">${SUBJ_ORDER.map(sub=>`<div class="owncard"><h3>${sub}</h3>
       <table class="owntab"><thead><tr><th>Step</th><th>NEET owner</th><th>JEE owner</th></tr></thead><tbody>
       ${steps(sub).map(st=>{const o=byKey[sub+"|"+st.code]; if(!o) return ""; return `<tr><td class="stp">${`<span class="muted">${st.track==="Final book"?"Book":st.track} ·</span> `}${st.name==="Correction"?"Correction Incorporation":st.name}</td>${cell(o,"NEET")}${cell(o,"JEE")}</tr>`;}).join("")}
@@ -999,7 +1063,7 @@ function viewTaskList(){
   const row=x=>{ const k=x.id+"|"+x.code, ed=canEditC(x.id,x.st.col), cm=canComment(x.id,x.code);
     const owner=`<span class="ow">${esc(x.owner)}</span>${x.extra.map(n=>`<span class="chip">↳ ${esc(n)}${admin?`<button class="x" data-unassign="${esc(k)}" data-name="${esc(n)}" title="Remove">×</button>`:""}</span>`).join("")}
       ${admin?(f.editKey===k?`<span class="reas"><input class="own" list="peoplelist" id="tladd_${esc(k)}" placeholder="Reassign to…" style="width:140px"><button class="btn" data-addassign="${esc(k)}">Add</button></span>`:`<button class="link" data-reassign="${esc(k)}">+ Reassign</button>`):""}`;
-    const act=x.actual?(ed?`<input type="date" class="tld" max="${S.today}" value="${x.actual}" data-tlact="${esc(k)}">`:fmt(x.actual))+(x.lateDone?` <span class="pill p-late">${x.lateDone}d late</span>`:` <span class="pill p-done">On time</span>`)
+    const act=x.actual?(ed?`<input type="date" class="tld" max="${S.today}" value="${x.actual}" data-tlact="${esc(k)}">`:fmt(x.actual))+(x.lateDone?` <span class="pill p-late">${x.lateDone}d late</span>`:` <span class="pill p-done">On time</span>`)+doneByHtml(x.id,x.st)
       :(ed?`<input type="date" class="tld" max="${S.today}" data-tlact="${esc(k)}">`:`<span class="muted">—</span>`);
     return `<tr class="${x.late?"rlate":x.actual?"rdone":""}">${admin?`<td><input type="checkbox" data-tlsel="${esc(k)}" ${f.sel[k]?"checked":""}></td>`:""}
       <td>${x.exam}</td><td>${esc(x.subject)}</td><td>${x.module}</td><td>${esc(x.chapter)}</td><td>${x.part}</td><td><b>${esc(x.milestone)}</b></td>
@@ -1065,7 +1129,7 @@ async function downloadTasksXlsx(){
   let X; try{ X=await loadXlsx(); }catch(e){ toast(e.message,true); return; }
   const H=["Exam","Subject","Module","Chapter","Part","Milestone","Owner","Planned Date","Actual Date","Comment"];
   const toD=iso=>iso?new Date(iso+"T00:00:00"):"";
-  const rowOf=x=>[x.exam,x.subject,`Module ${x.module}`,x.chapter,x.part,x.milestone,x.extra.length?`${x.owner} (reassigned: ${x.extra.join(", ")})`:x.owner,toD(x.planned),toD(x.actual),x.comment];
+  const rowOf=x=>[x.exam,x.subject,`Module ${x.module}`,x.chapter,x.part,x.milestone,x.owner+(x.extra.length?` (reassigned: ${x.extra.join(", ")})`:"")+(doneByOf(x.id,x.code)?` (done by ${doneByOf(x.id,x.code)})`:""),toD(x.planned),toD(x.actual),x.comment];
   const sheet=rows=>{ const ws=X.utils.aoa_to_sheet([H,...rows],{cellDates:true,dateNF:"dd-mmm-yyyy"});
     ws["!cols"]=[8,12,10,34,10,24,30,13,13,40].map(w=>({wch:w})); ws["!autofilter"]={ref:`A1:J${rows.length+1}`};
     for(const c of ["H","I"]) for(let i=2;i<=rows.length+1;i++){ const cell=ws[c+i]; if(cell&&cell.t==="d") cell.z="dd-mmm-yyyy"; }
@@ -1239,7 +1303,7 @@ function viewTasks(){
       <td>${esc(x.m.Chapter)}</td><td>${mtVal("step",x)}</td>
       <td><span class="pill ${badge[x.st][0]}">${badge[x.st][1]}</span> ${x.st!=="done"?(x.ready?`<span class="ready">Ready</span>`:`<span class="wait">Waiting on earlier step</span>`):""}</td>
       <td class="nowrap">${fmt(x.plan)}</td>
-      <td>${x.st==="done"?`${fmt(v)} ${daysLate(x.m.ID,x.code)?`<span class="pill p-late">${daysLate(x.m.ID,x.code)}d late</span>`:`<span class="pill p-done">On time</span>`}`:canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" max="${S.today}" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
+      <td>${x.st==="done"?`${fmt(v)}${doneByOf(x.m.ID,x.code)?` <span class="muted">by ${esc(doneByOf(x.m.ID,x.code))}</span>`:""} ${daysLate(x.m.ID,x.code)?`<span class="pill p-late">${daysLate(x.m.ID,x.code)}d late</span>`:`<span class="pill p-done">On time</span>`}`:canEditC(x.m.ID,s.col)?`<div class="act"><input type="date" max="${S.today}" value="${S.today}" id="d_${x.m.ID}_${x.code}"><button class="btn" data-done="${x.m.ID}|${x.code}">Done</button></div>`:`<span class="muted">Not your login's step</span>`}${S.rowMsg[x.m.ID+x.code]||""}</td></tr>`;}).join("")
   }</tbody></table>`:`<div class="empty">Nothing here. ${S.taskFilter==="pending"?"All your steps are done.":""}</div>`}`;
 }
 
@@ -1289,6 +1353,22 @@ function bind(){
     const orig=(S.owners.find(o=>o.key===sub+"|"+code)||{})[exam]||""; const v=i.value.trim().replace(/\s+/g," ");
     if(v===orig) delete S.ownEdits[k]; else S.ownEdits[k]=v; const y=scrollY; render(); scrollTo(0,y); });
   if($("#ownsave")) $("#ownsave").onclick=saveOwners;
+  const reOw=()=>{const y=scrollY; render(); scrollTo(0,y);};
+  document.querySelectorAll("[data-owlvl]").forEach(b=>b.onclick=()=>{S.ownLevel=b.dataset.owlvl; render();});
+  document.querySelectorAll("[data-owexam]").forEach(b=>b.onclick=()=>{S.ownf.exam=b.dataset.owexam; if(!BOOK_ORDER[S.ownf.exam].includes(S.ownf.subject)) S.ownf.subject=BOOK_ORDER[S.ownf.exam][0]; reOw();});
+  document.querySelectorAll("[data-owsubj]").forEach(b=>b.onclick=()=>{S.ownf.subject=b.dataset.owsubj; reOw();});
+  document.querySelectorAll("[data-owpart]").forEach(b=>b.onclick=()=>{S.ownf.part=b.dataset.owpart; reOw();});
+  document.querySelectorAll("[data-owmod]").forEach(b=>b.onclick=()=>{ const m=+b.dataset.owmod, a=S.ownf.mods; S.ownf.mods=a.includes(m)?(a.length>1?a.filter(x=>x!==m):a):[...a,m].sort(); reOw(); });
+  if($("#owq")) $("#owq").oninput=e=>{ S.ownf.q=e.target.value; clearTimeout(reOw.t); reOw.t=setTimeout(()=>{ const pos=e.target.selectionStart; reOw(); const i=$("#owq"); i.focus(); i.setSelectionRange(pos,pos); },300); };
+  document.querySelectorAll("input[data-ov]").forEach(i=>i.onchange=()=>{ const k=i.dataset.ov, at=k.lastIndexOf("|"), scope=k.slice(0,at), code=k.slice(at+1), v=i.value.trim();
+    if(!v){ reOw(); return; }
+    const above=scope.startsWith("ID:")?(r=>ovEff(`${r.Exam}|${r.Module}|${r.Subject}`,code))(S.metaById[scope.slice(3)]):(([e,,sb])=>subjOwner(e,sb,code))(scope.split("|"));
+    ovSet(scope,code,v===above?"":v); reOw(); });
+  document.querySelectorAll("[data-ovclear]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ovclear, at=k.lastIndexOf("|"); ovSet(k.slice(0,at),k.slice(at+1),""); reOw(); });
+  if($("#ovsave")) $("#ovsave").onclick=saveOwnerLevels;
+  document.querySelectorAll("select[data-doneby]").forEach(el=>el.onchange=async()=>{ const k=el.dataset.doneby, [id,code]=k.split("|"), owner=(S.plan[id]?.[code]||[])[1];
+    if(await saveTaskExtra(k,{doneBy:el.value===owner?"":el.value})) toast(el.value===owner?`${BY[code].name}: done by the owner, ${owner}`:`${BY[code].name} marked as done by ${el.value}`); });
+  if($("#ovdiscard")) $("#ovdiscard").onclick=()=>{S.ovEdits={}; reOw();};
   if($("#emailsave")) $("#emailsave").onclick=saveEmails;
   document.querySelectorAll("input[data-email]").forEach(i=>i.onchange=()=>{ const n=i.dataset.email, v=i.value.trim(); if(v===(S.emails[n]||"")) delete S.emailEdits[n]; else S.emailEdits[n]=v; const y=scrollY; render(); scrollTo(0,y); });
   if($("#owndiscard")) $("#owndiscard").onclick=()=>{S.ownEdits={}; S.npEdits={}; render();};
