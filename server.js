@@ -329,11 +329,34 @@ function senderName(name, email) {
 }
 const stepTitle = code => STEP_LABEL[Object.keys(COL_CODE).find(c => COL_CODE[c] === code)] || code;
 function itemLabel(id, code) { const r = META[id]; return `${r.Exam} M${r.Module} ${r.Subject} · ${r.Book ? "Book" : r.Chapter} · ${stepTitle(code)}`; }
-async function receiveTeams(b) {
+// Teams triggers put the message in different places; find the text, sender, id and time wherever they are.
+function normTeams(b) {
+  const found = { html: "", from: "", email: "", id: "", time: "" };
+  const seen = new Set();
+  const walk = (o, keyPath) => {
+    if (!o || typeof o !== "object" || seen.has(o)) return; seen.add(o);
+    for (const [k, v] of Object.entries(o)) {
+      const kl = k.toLowerCase(), path = keyPath + "/" + kl;
+      if (typeof v === "string") {
+        if (!found.html && (kl === "content" || kl === "messagebodycontent" || kl === "bodycontent" || kl === "html" || kl === "text" || (kl === "body" && /done/i.test(v)) || (kl === "message" && /done/i.test(v)))) found.html = v;
+        else if (/done\s*[:\-–]/i.test(v) && !found.html) found.html = v;
+        if (!found.from && (kl === "displayname" || kl === "from" || kl === "fromdisplayname" || kl === "sender")) found.from = v;
+        if (!found.email && (kl === "userprincipalname" || kl === "email" || kl === "mail") && v.includes("@")) found.email = v;
+        if (!found.id && (kl === "messageid" || (kl === "id" && /^\d{10,}$/.test(v)))) found.id = v;
+        if (!found.time && (kl === "createddatetime" || kl === "time" || kl === "createdat") && !isNaN(Date.parse(v))) found.time = v;
+      } else if (v && typeof v === "object") walk(v, path);
+    }
+  };
+  walk(b, "");
+  return { messageId: b.messageId || found.id || b.id, from: (typeof b.from === "string" && b.from) || found.from, email: b.email || found.email,
+    time: (typeof b.time === "string" && b.time) || found.time, html: (typeof b.html === "string" && b.html) || found.html };
+}
+async function receiveTeams(raw) {
+  const b = normTeams(raw || {});
   const msgId = String(b.messageId || b.id || "").slice(0, 120) || crypto.randomBytes(6).toString("hex");
   if (Object.keys(INBOX).some(k => k.startsWith(msgId + "#"))) return { ok: true, duplicate: true, reply: "" };
   const lines = inbox.doneLines(b.html || b.text || b.body || "");
-  if (!lines.length) return { ok: true, items: 0, reply: "" };   // ordinary chat: ignored
+  if (!lines.length) return { ok: true, items: 0, reply: "", gotText: !!b.html, gotSender: b.from || "", note: b.html ? "no Done: line in this message" : "no message text found in what the flow sent" };   // ordinary chat: ignored
   const t = b.time ? new Date(b.time) : new Date();
   const msgDate = new Date((isNaN(t) ? Date.now() : t.getTime()) + 5.5 * 3600000).toISOString().slice(0, 10), today = nowIST().slice(0, 10);
   const from = senderName(b.from, b.email), at = nowIST(), plan = effectivePlan(), out = [];
@@ -350,7 +373,9 @@ async function receiveTeams(b) {
     }
     out.push(`✓ ${ids.length > 1 ? ids.length + " chapters: " + ids.map(id => META[id].Chapter).join(", ") + " · " + stepTitle(r.code) : itemLabel(ids[0], r.code)} (${nice(r.date)})${r.note ? " – note: " + r.note : ""}`);
   }
-  return { ok: true, items: n, reply: `Thanks ${from.split(" ")[0]}. Sent to the tracker for approval:\n` + out.join("\n") };
+  const bad = out.some(l => l.startsWith("✗"));
+  const head = n ? `Thanks ${from.split(" ")[0]}. Sent to the tracker for approval:` : `${from.split(" ")[0]}, the tracker couldn't read this update:`;
+  return { ok: true, items: n, reply: head + "\n" + out.join("\n") + (bad ? "\nPlease post it again like: NEET_Physics_G12_M-6_Nuclei_Objective_SME Review Done" : "") };
 }
 function inboxList() { return Object.entries(INBOX).map(([key, v]) => ({ key, ...v, label: v.ID ? itemLabel(v.ID, v.code) : "" })).sort((a, b) => String(b.at).localeCompare(String(a.at)) || a.key.localeCompare(b.key)); }
 async function actInbox(b, by) {

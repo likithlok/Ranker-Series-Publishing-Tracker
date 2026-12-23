@@ -33,11 +33,17 @@ function htmlToText(s) {
     .replace(/\r/g, "");
 }
 // Lines that report work: they start with "Done" (after any bullet or emoji)
+// Two styles work: "Done: NEET Physics Nuclei - Objective SME Review" and the team's file-name style
+// "JEE_Maths_G12_M-4_Definite Integrals_Theory_Final Setting Done". A line counts only if it says done
+// and names an exam, subject or module, so chat like "is it done?" is ignored.
+const DONE_RE = /\b(done|completed|complete|finished)\b/i;
+const looksLikeUpdate = l => /\b(neet|jee)\b/i.test(l) || /\b(physics|phy|chemistry|chem|biology|bio|maths?|mathematics)\b/i.test(l) || /\bm(od(ule)?)?\s*-?\s*[1-6]\b/i.test(l);
 function doneLines(text) {
-  return htmlToText(text).split("\n").map(l => l.trim())
-    .map(l => l.replace(/^[^A-Za-z0-9]+/, ""))
-    .filter(l => /^(done|completed|finished)\b/i.test(l))
-    .map(l => l.replace(/^(done|completed|finished)\s*[:\-–—]?\s*/i, "").trim()).filter(Boolean);
+  return htmlToText(text).split("\n").map(l => l.replace(/_/g, " ").replace(/\s+/g, " ").trim())
+    .filter(l => !/\?\s*$/.test(l))   // questions are not updates
+    .map(l => l.replace(/^[^A-Za-z0-9]+/, "").replace(/[^A-Za-z0-9)]+$/, ""))
+    .filter(l => DONE_RE.test(l) && looksLikeUpdate(l))
+    .map(l => l.replace(/^(done|completed|complete|finished)\s*[:\-–—]?\s*/i, "").replace(/\s*[:\-–—]?\s*\b(is\s+|are\s+)?(done|completed|complete|finished)\b\s*[.!]*$/i, "").trim()).filter(Boolean);
 }
 const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 function pickDate(s, msgDate) {
@@ -60,7 +66,7 @@ const words = s => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).fil
 // rows: [{ID, Exam, Module, Subject, Chapter, Book}], hasStep(ID, code) -> bool
 function parseLine(line, msgDate, rows, hasStep) {
   const { date, rest } = pickDate(line, msgDate);
-  let s = " " + rest.toLowerCase().replace(/[–—]/g, "-").replace(/&/g, " & ") + " ";
+  let s = " " + rest.toLowerCase().replace(/_/g, " ").replace(/[–—]/g, "-").replace(/&/g, " & ").replace(/\bg\s*-?\s*1[12]\b/g, " ").replace(/\bgrade\s*1[12]\b/g, " ") + " ";
   const take = re => { const m = s.match(re); if (m) s = s.replace(m[0], " "); return m; };
   const exam = (take(/\b(neet|jee)\b/) || [])[1];
   const mm = take(/\b(?:m|mod|module)\s*-?\s*([1-6])\b/);
@@ -84,7 +90,7 @@ function parseLine(line, msgDate, rows, hasStep) {
   let pool = rows.filter(r => (!exam || r.Exam.toLowerCase() === exam) && (!module || r.Module === module) && (!subject || r.Subject === subject) && !!r.Book === isBook && hasStep(r.ID, code));
   if (isBook) {
     if (!subject) return { error: "say which subject's book" };
-    if (pool.length > 1) return { error: "say NEET or JEE and the module" + (exam ? "" : "") };
+    if (pool.length > 1) return { error: !exam && !module ? "say NEET or JEE and the module" : !exam ? "say NEET or JEE" : "say which module (e.g. M-2)" };
     if (!pool.length) return { error: "no such book" };
     return { ID: pool[0].ID, code, date };
   }
