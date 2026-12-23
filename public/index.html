@@ -341,7 +341,7 @@ const CHAP_STEPS = STEPS.filter(s=>s.track!=="Final book"), FINAL_STEPS = STEPS.
 const SUBJECTS = {NEET:["Physics","Chemistry","Biology","All subjects"], JEE:["Physics","Chemistry","Mathematics","All subjects"]};
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-const S = {view:"progress", tasks:{}, emails:{}, emailEdits:{}, tl:{when:"due",owner:"All",exam:"All",subject:"All",module:"All",part:"All",q:"",from:"",to:"",sel:{},msgs:false,editKey:null}, pj:{window:"7",group:"modules"}, ownEdits:{}, npEdits:{}, pdEdits:{}, ownBusy:false, pdBusy:false, log:null, logWho:"All", logExam:"All", logQ:"", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", mods:[1], subject:"Physics", me:localStorage.getItem("rs_me")||"",
+const S = {view:"progress", tasks:{}, emails:{}, emailEdits:{}, tl:{when:"due",owner:"All",exam:"All",subject:"All",module:"All",part:"All",q:"",from:"",to:"",sel:{},msgs:false,editKey:null}, pj:{window:"7",group:"modules",exam:"All",subject:"All",mods:[1,2,3,4,5,6]}, ownEdits:{}, npEdits:{}, pdEdits:{}, ownBusy:false, pdBusy:false, log:null, logWho:"All", logExam:"All", logQ:"", lvlExam:"All", lvlSubj:"All", dept:localStorage.getItem("rs_dept")||"", deptFilter:"late", exam:"NEET", mods:[1], subject:"Physics", me:localStorage.getItem("rs_me")||"",
            data:null, edits:{}, rowMsg:{}, error:"", busy:false, taskFilter:"pending", loadedAt:null};
 const $ = s=>document.querySelector(s);
 const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1115,8 +1115,18 @@ function bindTaskList(){
 }
 
 /* ---------- Projection: how long the modules will take at the current pace ---------- */
+const PJ_START="2026-12-01";
+function pjControls(){ const P=S.pj, subs=["All",...new Set([...BOOK_ORDER.NEET,...BOOK_ORDER.JEE])];
+  return `<div class="pick">
+    <div><span class="lbl">Exam</span><span class="seg">${["All","NEET","JEE"].map(v=>`<button data-pjexam="${v}" class="${P.exam===v?"on":""}">${v}</button>`).join("")}</span></div>
+    <div><span class="lbl">Subject</span><span class="seg">${subs.map(v=>`<button data-pjsubj="${v}" class="${P.subject===v?"on":""}">${v}</button>`).join("")}</span></div>
+    <div><span class="lbl">Modules</span><span class="seg">${[1,2,3,4,5,6].map(m=>`<button data-pjmod="${m}" class="${P.mods.includes(m)?"on":""}">${m}</button>`).join("")}<button data-pjmod="all" class="${P.mods.length===6?"":"lite"}">All</button></span></div></div>
+  <div class="pick">
+    <div><span class="lbl">Pace from</span><span class="seg">${[["7","Last 7 days"],["14","Last 14 days"],["all","Since the first finish"]].map(([v,l])=>`<button data-pjw="${v}" class="${P.window===v?"on":""}">${l}</button>`).join("")}</span></div>
+    <div><span class="lbl">Show</span><span class="seg">${[["modules","Modules"],["books","Books"]].map(([v,l])=>`<button data-pjg="${v}" class="${P.group===v?"on":""}">${l}</button>`).join("")}</span></div></div>`; }
 function viewProjection(){
-  const P=S.pj, all=allTasks(), total=all.length, t=S.today;
+  const P=S.pj, t=S.today;
+  const all=allTasks().filter(x=>(P.exam==="All"||x.exam===P.exam)&&(P.subject==="All"||x.subject===P.subject)&&P.mods.includes(x.module)), total=all.length;
   const doneDates=all.filter(x=>x.actual).map(x=>x.actual).sort();
   const first=doneDates[0]||t;
   const winStart=P.window==="all"?first:addDays(t,-(+P.window)+1);
@@ -1125,7 +1135,8 @@ function viewProjection(){
   // queue the modules (or books) by CRC date: the team works on what is due first
   const groups=[];
   for(const exam of ["NEET","JEE"]) for(const m of [1,2,3,4,5,6]){
-    if(P.group==="books") for(const sb of BOOK_ORDER[exam]) groups.push({exam,m,sb,label:`${exam} M${m} ${sb}`});
+    if(P.exam!=="All"&&exam!==P.exam || !P.mods.includes(m) || P.subject!=="All"&&!BOOK_ORDER[exam].includes(P.subject)) continue;
+    if(P.group==="books"){ for(const sb of BOOK_ORDER[exam]) if(P.subject==="All"||sb===P.subject) groups.push({exam,m,sb,label:`${exam} M${m} ${sb}`});}
     else groups.push({exam,m,label:`${exam} Module ${m}`}); }
   for(const g of groups){ const items=all.filter(x=>x.exam===g.exam&&x.module===g.m&&(!g.sb||x.subject===g.sb));
     g.total=items.length; g.done=items.filter(x=>x.actual).length; g.left=g.total-g.done; g.crc=S.data.signoff[g.exam+"|"+g.m];
@@ -1135,16 +1146,15 @@ function viewProjection(){
   for(const g of groups){ if(!g.left){ g.proj=g.lastDone||t; g.status="done"; continue; } cum+=g.left;
     g.proj=pace>0?addDays(t,Math.ceil(cum/pace)):null; g.status=!g.proj?"nopace":g.proj<=g.crc?"ok":"late";
     g.slip=g.proj?Math.round((Date.parse(g.proj)-Date.parse(g.crc))/86400000):null; }
+  if(!total||!groups.length) return pjControls()+`<div class="empty">No books match these filters.</div>`;
   const lastCRC=groups.map(g=>g.crc).sort().pop(), finish=pace>0?addDays(t,Math.ceil(remaining/pace)):null;
   const need=Math.max(0,Math.round((Date.parse(lastCRC)-Date.parse(t))/86400000)), needPace=need>0?remaining/need:remaining;
   const lateN=groups.filter(g=>g.status==="late").length;
-  const ctl=`<div class="pick">
-    <div><span class="lbl">Pace from</span><span class="seg">${[["7","Last 7 days"],["14","Last 14 days"],["all","Since the first finish"]].map(([v,l])=>`<button data-pjw="${v}" class="${P.window===v?"on":""}">${l}</button>`).join("")}</span></div>
-    <div><span class="lbl">Show</span><span class="seg">${[["modules","12 modules"],["books","36 books"]].map(([v,l])=>`<button data-pjg="${v}" class="${P.group===v?"on":""}">${l}</button>`).join("")}</span></div></div>`;
+  const ctl=pjControls();
   const kpis=`<div class="overall five">
     <div class="kpi"><b>${pace.toFixed(1)}</b><span>Steps finished per day (${doneInWin} in ${days} ${days===1?"day":"days"})</span></div>
     <div class="kpi"><b>${remaining}</b><span>Steps left of ${total}</span></div>
-    <div class="kpi"><b style="color:${!finish||finish>lastCRC?"var(--late)":"var(--done)"}">${finish?fmt(finish):"—"}</b><span>Projected finish of everything (last CRC ${fmt(lastCRC)})</span></div>
+    <div class="kpi"><b style="color:${!finish||finish>lastCRC?"var(--late)":"var(--done)"}">${finish?fmt(finish):"—"}</b><span>Projected finish of this selection (last CRC ${fmt(lastCRC)})</span></div>
     <div class="kpi"><b>${needPace.toFixed(1)}</b><span>Steps per day needed to meet the last CRC</span></div>
     <div class="kpi"><b style="color:${lateN?"var(--late)":"var(--done)"}">${lateN} / ${groups.length}</b><span>${P.group==="books"?"Books":"Modules"} projected after their CRC</span></div></div>`;
   return ctl+kpis+burnChart(all,pace,finish,lastCRC)+timelineChart(groups,pace)+
@@ -1156,7 +1166,7 @@ function viewProjection(){
 function burnChart(all,pace,finish,lastCRC){
   const W=1100,H=300,L=46,R=16,T=18,B=34, total=all.length, t=S.today;
   const plans=all.map(x=>x.planned).sort(), acts=all.filter(x=>x.actual).map(x=>x.actual).sort();
-  const start=[plans[0],acts[0]||plans[0]].sort()[0];
+  const start=[PJ_START,plans[0],acts[0]||plans[0]].sort()[0];
   let end=[lastCRC,t,finish||t].sort().pop(); end=addDays(end,2);
   const span=Math.max(1,(Date.parse(end)-Date.parse(start))/86400000);
   const X=d=>L+(W-L-R)*((Date.parse(d)-Date.parse(start))/86400000)/span, Y=v=>T+(H-T-B)*(1-v/total);
@@ -1177,7 +1187,7 @@ function burnChart(all,pace,finish,lastCRC){
 function timelineChart(groups,pace){
   const t=S.today, rows=groups, rowH=24, L=150, W=1100, R=60, T=26;
   const dates=[t,...rows.map(g=>g.crc),...rows.map(g=>g.proj).filter(Boolean)].sort();
-  const start=addDays(dates[0],-1), end=addDays(dates[dates.length-1],2), span=Math.max(1,(Date.parse(end)-Date.parse(start))/86400000);
+  const start=[PJ_START,addDays(dates[0],-1)].sort()[0], end=addDays(dates[dates.length-1],2), span=Math.max(1,(Date.parse(end)-Date.parse(start))/86400000);
   const X=d=>L+(W-L-R)*((Date.parse(d)-Date.parse(start))/86400000)/span, H=T+rows.length*rowH+24;
   const ticks=[]; for(let i=0;i<=span;i+=Math.max(1,Math.round(span/10))) ticks.push(addDays(start,i));
   return `<h2 class="sec">Projected finish against CRC</h2><div class="chartbox"><svg viewBox="0 0 ${W} ${H}" class="bc tl">
@@ -1295,6 +1305,9 @@ function bind(){
   if(S.view==="tasklist") bindTaskList();
   document.querySelectorAll("[data-pjw]").forEach(b=>b.onclick=()=>{S.pj.window=b.dataset.pjw; render();});
   document.querySelectorAll("[data-pjg]").forEach(b=>b.onclick=()=>{S.pj.group=b.dataset.pjg; render();});
+  document.querySelectorAll("[data-pjexam]").forEach(b=>b.onclick=()=>{S.pj.exam=b.dataset.pjexam; if(S.pj.exam!=="All"&&S.pj.subject!=="All"&&!BOOK_ORDER[S.pj.exam].includes(S.pj.subject)) S.pj.subject="All"; render();});
+  document.querySelectorAll("[data-pjsubj]").forEach(b=>b.onclick=()=>{S.pj.subject=b.dataset.pjsubj; render();});
+  document.querySelectorAll("[data-pjmod]").forEach(b=>b.onclick=()=>{ const v=b.dataset.pjmod, a=S.pj.mods; S.pj.mods=v==="all"?[1,2,3,4,5,6]:(m=>a.includes(m)?(a.length>1?a.filter(x=>x!==m):a):[...a,m].sort())(+v); render(); });
   document.querySelectorAll("[data-layout]").forEach(b=>b.onclick=()=>{S.layoutPick=b.dataset.layout; render();});
   document.querySelectorAll("[data-colfill]").forEach(b=>b.onclick=()=>{
     const col=b.dataset.colfill; const rows=updRows(S.subject);
