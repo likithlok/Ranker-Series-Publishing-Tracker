@@ -966,7 +966,7 @@ function ibHelp(){ return `<details class="ibhelp"><summary>How the team should 
 Done: JEE M2 Chemistry book - Cover page on 22 Dec
 Done: NEET M1 Physics all chapters - Objective AI QC yesterday
 Done: NEET EMI - Objective PDF QC 21/12</pre>
-  <p class="muted">Short names like EMI, MCM, AC, RO and WO work for Physics. Module can be left out when the chapter name is clear. Say Theory or Objective for AI QC, SME Review and Correction. Book steps: Book ID & QR, Cover page, Full book QC, Ready for publishing. Other messages in the chat are ignored.</p></details>`; }
+  <p class="muted">Short names like EMI, MCM, AC, RO and WO work for Physics. Module can be left out when the chapter name is clear. Always say Theory or Objective. "Objective Final setting" is recorded as Print Ready. Book steps: Book ID & QR, Cover page, Full book QC, Ready for publishing. Other messages in the chat are ignored.</p></details>`; }
 async function ibAct(action){
   const f=S.ib, keys=Object.keys(f.sel).filter(k=>f.sel[k]&&f.items.some(x=>x.key===k&&x.status===(f.show==="unmatched"?"unmatched":"pending")));
   if(!keys.length) return;

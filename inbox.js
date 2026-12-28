@@ -28,7 +28,8 @@ const STOP = new Set(["and", "of", "the", "a", "an", "in", "to", "for", "on", "w
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 
 function htmlToText(s) {
-  return String(s || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n").replace(/<[^>]+>/g, "")
+  return String(s || "").replace(/<at\b[^>]*>[\s\S]*?<\/at>/gi, " ")   // @mentions are not part of the update
+    .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n").replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/\r/g, "");
 }
@@ -81,11 +82,14 @@ function parseLine(line, msgDate, rows, hasStep) {
     if (re.test(s)) { code = c; s = s.replace(re, " "); break; }
   }
   if (!code) return { error: "couldn't tell which step (e.g. Objective SME Review, PDF QC, Cover page)" };
-  if (code.startsWith("X")) {
-    if (part !== "theory" && part !== "objective") return { error: "say Theory or Objective for this step" };
-    code = (part === "theory" ? "T" : "O") + code[1];
-  }
-  if (code === "T4" && part === "objective") return { error: "Final Setting is a Theory step" };
+  const OBJ_STEPS = "AI QC, SME Review, Correction, PDF QC, CMS Correction, QR Placement, Print Ready";
+  const isBookStep = ["BQ", "F1", "F2", "F3"].includes(code);
+  // Never guess the part: every chapter step must say Theory or Objective
+  if (!isBookStep && part !== "theory" && part !== "objective")
+    return { error: "please say Theory or Objective (e.g. ... · Evolution · Objective · PDF QC · Done)", noRetry: true };
+  if (code.startsWith("X")) code = (part === "theory" ? "T" : "O") + code[1];
+  if (code === "T4" && part === "objective") code = "O6";   // the team's "Objective Final setting" is Print Ready
+  if (code[0] === "O" && part === "theory") return { error: "that is an Objective step, not Theory. Theory steps are: AI QC, SME Review, Correction, Final Setting", noRetry: true };
   const isBook = BOOK_CODES.includes(code);
   let pool = rows.filter(r => (!exam || r.Exam.toLowerCase() === exam) && (!module || r.Module === module) && (!subject || r.Subject === subject) && !!r.Book === isBook && hasStep(r.ID, code));
   if (isBook) {

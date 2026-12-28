@@ -331,7 +331,7 @@ const stepTitle = code => STEP_LABEL[Object.keys(COL_CODE).find(c => COL_CODE[c]
 function itemLabel(id, code) { const r = META[id]; return `${r.Exam} M${r.Module} ${r.Subject} · ${r.Book ? "Book" : r.Chapter} · ${stepTitle(code)}`; }
 // Teams triggers put the message in different places; find the text, sender, id and time wherever they are.
 function normTeams(b) {
-  const found = { html: "", from: "", email: "", id: "", time: "" };
+  const found = { html: "", from: "", email: "", id: "", time: "", bot: false };
   const seen = new Set();
   const walk = (o, keyPath) => {
     if (!o || typeof o !== "object" || seen.has(o)) return; seen.add(o);
@@ -344,38 +344,64 @@ function normTeams(b) {
         if (!found.email && (kl === "userprincipalname" || kl === "email" || kl === "mail") && v.includes("@")) found.email = v;
         if (!found.id && (kl === "messageid" || (kl === "id" && /^\d{10,}$/.test(v)))) found.id = v;
         if (!found.time && (kl === "createddatetime" || kl === "time" || kl === "createdat") && !isNaN(Date.parse(v))) found.time = v;
-      } else if (v && typeof v === "object") walk(v, path);
+      } else if (v && typeof v === "object") { if (kl === "application" && Object.keys(v).length) found.bot = true; walk(v, path); }
     }
   };
   walk(b, "");
   return { messageId: b.messageId || found.id || b.id, from: (typeof b.from === "string" && b.from) || found.from, email: b.email || found.email,
-    time: (typeof b.time === "string" && b.time) || found.time, html: (typeof b.html === "string" && b.html) || found.html };
+    time: (typeof b.time === "string" && b.time) || found.time, html: (typeof b.html === "string" && b.html) || found.html, bot: found.bot || !!b.bot };
 }
 async function receiveTeams(raw) {
   const b = normTeams(raw || {});
   const msgId = String(b.messageId || b.id || "").slice(0, 120) || crypto.randomBytes(6).toString("hex");
   if (Object.keys(INBOX).some(k => k.startsWith(msgId + "#"))) return { ok: true, duplicate: true, reply: "" };
-  const lines = inbox.doneLines(b.html || b.text || b.body || "");
+  const msgRaw = String(b.html || b.text || b.body || "");
+  // Never read the tracker's own replies (or any bot's message) as updates
+  if (b.bot || /Sent to the tracker for approval|the tracker couldn['’]t read|can['’]t be recorded yet|still pending|Please post it again|Example:/i.test(inbox.htmlToText(msgRaw))) return { ok: true, items: 0, reply: "", note: "the tracker's own message: ignored" };
+  const lines = inbox.doneLines(msgRaw);
   if (!lines.length) return { ok: true, items: 0, reply: "", gotText: !!b.html, gotSender: b.from || "", note: b.html ? "no Done: line in this message" : "no message text found in what the flow sent" };   // ordinary chat: ignored
   const t = b.time ? new Date(b.time) : new Date();
   const msgDate = new Date((isNaN(t) ? Date.now() : t.getTime()) + 5.5 * 3600000).toISOString().slice(0, 10), today = nowIST().slice(0, 10);
   const from = senderName(b.from, b.email), at = nowIST(), plan = effectivePlan(), out = [];
   let n = 0;
+  // Steps must be finished in order within each part; Book ID & QR is an early, separate step
+  const ORDER = { T: ["T1", "T2", "T3", "T4"], O: ["O1", "O2", "O3", "O4", "O5", "OQ", "O6"], F: ["F1", "F2", "F3"] };
+  const rowsNow = Object.fromEntries((await getRows()).map(x => [x.ID, x]));
+  const colOf = code => Object.keys(COL_CODE).find(c => COL_CODE[c] === code);
+  const thisMsg = new Set();   // steps reported earlier in this same message count as done
+  const pendingEarlier = (id, code) => {
+    const seq = ORDER[code[0]]; if (!seq || !seq.includes(code)) return [];
+    return seq.slice(0, seq.indexOf(code)).filter(c => (PLAN.plan[id] || {})[c] && (plan[id][c] || [])[2] !== "np"
+      && !(rowsNow[id] || {})[colOf(c)] && !thisMsg.has(id + "|" + c)
+      && !Object.values(INBOX).some(v => v.status === "pending" && v.ID === id && v.code === c));
+  };
+  let held = 0;
   for (const [i, line] of lines.slice(0, 30).entries()) {
     const r = inbox.parseLine(line, msgDate, PLAN.rows, (id, code) => !!(PLAN.plan[id] || {})[code] && (plan[id][code] || [])[2] !== "np");
     const ids = r.many || (r.ID ? [r.ID] : []);
     if (r.date && r.date > today) { r.error = `${nice(r.date)} is in the future`; ids.length = 0; }
     if (!ids.length) { await storeInbox(`${msgId}#${i}`, { at, from, email: b.email || "", line, msgDate, status: "unmatched", error: r.error || "couldn't read this" }); out.push(`✗ "${line}": ${r.error || "couldn't read this"}`); continue; }
+    const blocked = ids.map(id => [id, pendingEarlier(id, r.code)]).filter(([, p]) => p.length);
+    if (blocked.length) {
+      const part = r.code[0] === "T" ? "Theory" : r.code[0] === "O" ? "Objective" : "Book";
+      const sn = c => String(CODE_NAME()[c] || c).replace(/^(Theory|Objective|Final book|Book)\s*·\s*/i, "");
+      const msg = blocked.length === 1 && ids.length === 1
+        ? `earlier ${part} steps are still pending: ${blocked[0][1].map(sn).join(", ")}. Post those first (one per line), then this one.`
+        : `earlier ${part} steps are still pending for ${blocked.map(([id, p]) => `${META[id].Chapter} (${p.map(sn).join(", ")})`).join("; ")}.`;
+      await storeInbox(`${msgId}#${i}`, { at, from, email: b.email || "", line, msgDate, status: "unmatched", error: msg });
+      out.push(`✗ ${itemLabel(ids[0], r.code)}${ids.length > 1 ? ` (+${ids.length - 1} more)` : ""}: ${msg}`); held++; continue;
+    }
     for (const [j, id] of ids.entries()) {
+      thisMsg.add(id + "|" + r.code);
       const col = Object.keys(COL_CODE).find(c => COL_CODE[c] === r.code), cur = ((await getRows()).find(x => x.ID === id) || {})[col] || "";
       await storeInbox(`${msgId}#${i}${ids.length > 1 ? "." + j : ""}`, { at, from, email: b.email || "", line, msgDate, status: "pending", ID: id, code: r.code, date: r.date, current: cur, owner: (plan[id][r.code] || [])[1] || "", note: r.note || "" });
       n++;
     }
     out.push(`✓ ${ids.length > 1 ? ids.length + " chapters: " + ids.map(id => META[id].Chapter).join(", ") + " · " + stepTitle(r.code) : itemLabel(ids[0], r.code)} (${nice(r.date)})${r.note ? " – note: " + r.note : ""}`);
   }
-  const bad = out.some(l => l.startsWith("✗"));
-  const head = n ? `Thanks ${from.split(" ")[0]}. Sent to the tracker for approval:` : `${from.split(" ")[0]}, the tracker couldn't read this update:`;
-  return { ok: true, items: n, reply: head + "\n" + out.join("\n") + (bad ? "\nPlease post it again like: NEET_Physics_G12_M-6_Nuclei_Objective_SME Review Done" : "") };
+  const bad = out.some(l => l.startsWith("✗") && !l.includes("still pending"));
+  const head = n ? `Thanks ${from.split(" ")[0]}. Sent to the tracker for approval:` : held && held === out.length ? `${from.split(" ")[0]}, this update can't be recorded yet:` : `${from.split(" ")[0]}, the tracker couldn't read this update:`;
+  return { ok: true, items: n, reply: head + "\n" + out.join("\n") + (bad ? "\nPlease post it again in full. Example: NEET · Physics · G12 · M-6 · Nuclei · Objective · SME Review · Done" : "") };
 }
 function inboxList() { return Object.entries(INBOX).map(([key, v]) => ({ key, ...v, label: v.ID ? itemLabel(v.ID, v.code) : "" })).sort((a, b) => String(b.at).localeCompare(String(a.at)) || a.key.localeCompare(b.key)); }
 async function actInbox(b, by) {
