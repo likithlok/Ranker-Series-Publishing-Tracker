@@ -336,8 +336,9 @@ const STEPS = [
   {code:"O1",col:"O AI QC",track:"Objective",name:"AI QC"},
   {code:"O2",col:"O SME Review",track:"Objective",name:"SME Review"},
   {code:"O3",col:"O Correction",track:"Objective",name:"Correction"},
-  {code:"O4",col:"O PDF QC",track:"Objective",name:"PDF QC"},
+  {code:"O4",col:"O PDF QC",track:"Objective",name:"PDF QC - Academic"},
   {code:"O5",col:"O CMS Corrections",track:"Objective",name:"CMS Corrections"},
+  {code:"OF",col:"O PDF QC Final",track:"Objective",name:"PDF QC - Final"},
   {code:"OQ",col:"O QR Placement",track:"Objective",name:"QR Code Placement"},
   {code:"O6",col:"O Print Ready",track:"Objective",name:"Print Ready"},
   {code:"BQ",col:"Book ID & QR",track:"Final book",name:"Book ID & QR Code Generation",early:true},
@@ -587,7 +588,7 @@ function filterBar(){
 const STEP_COLOURS={
   T1:["#fde2e1","#b42318"], T2:["#fde9d4","#b45309"], T3:["#fdf3c4","#8a6d00"], T4:["#d9f2e3","#1f7a4d"],
   O1:["#fde2e1","#b42318"], O2:["#fde9d4","#b45309"], O3:["#fdf3c4","#8a6d00"], O4:["#e8f5d0","#4d7c0f"],
-  O5:["#d9f2e3","#1f7a4d"], OQ:["#d9f2e3","#1f7a4d"], O6:["#d9f2e3","#1f7a4d"] };
+  O5:["#d9f2e3","#1f7a4d"], OF:["#d9f2e3","#1f7a4d"], OQ:["#d9f2e3","#1f7a4d"], O6:["#d9f2e3","#1f7a4d"] };
 function trackCell(exam,m,subj,track){
   const ch=chaptersOf(exam,m,subj); if(!ch.length) return {cls:"na",txt:""};
   const steps=STEPS.filter(x=>x.track===track);
@@ -626,7 +627,7 @@ function stageMatrix(only){
       </tbody></table></div>`; }).join("")+
     `<div class="legend" style="margin:8px 0 6px"><span>Each cell shows the last step finished by every chapter; the small line shows a later step some chapters have finished.</span></div>
     <div class="legend" style="margin:0 0 6px"><span class="lt">Theory:</span><span><b style="background:#fde2e1"></b>AI QC</span><span><b style="background:#fde9d4"></b>SME Review</span><span><b style="background:#fdf3c4"></b>Correction</span><span><b style="background:#d9f2e3"></b>Final Setting</span>
-      <span class="lt" style="margin-left:10px">Objective:</span><span><b style="background:#fde2e1"></b>AI QC</span><span><b style="background:#fde9d4"></b>SME Review</span><span><b style="background:#fdf3c4"></b>Correction</span><span><b style="background:#e8f5d0"></b>PDF QC</span><span><b style="background:#d9f2e3"></b>CMS Corrections, QR Code Placement, Print Ready</span></div>
+      <span class="lt" style="margin-left:10px">Objective:</span><span><b style="background:#fde2e1"></b>AI QC</span><span><b style="background:#fde9d4"></b>SME Review</span><span><b style="background:#fdf3c4"></b>Correction</span><span><b style="background:#e8f5d0"></b>PDF QC - Academic</span><span><b style="background:#d9f2e3"></b>CMS Corrections, PDF QC - Final, QR Code Placement, Print Ready</span></div>
     <div class="legend" style="margin:0 0 6px"><span style="color:var(--late);font-weight:600">Red note: some steps finished after the planned date</span><span><b style="box-shadow:inset 3px 0 0 var(--late)"></b>Red edge: the next step is overdue</span><span>– nothing finished yet</span><span>Hover for each chapter; click to enter dates.</span></div>`;
 }
 function viewLevel(){
@@ -965,8 +966,9 @@ function ibHelp(){ return `<details class="ibhelp"><summary>How the team should 
   <pre>Done: NEET Physics Nuclei - Objective SME Review
 Done: JEE M2 Chemistry book - Cover page on 22 Dec
 Done: NEET M1 Physics all chapters - Objective AI QC yesterday
-Done: NEET EMI - Objective PDF QC 21/12</pre>
-  <p class="muted">Short names like EMI, MCM, AC, RO and WO work for Physics. Module can be left out when the chapter name is clear. Always say Theory or Objective. "Objective Final setting" is recorded as Print Ready. Book steps: Book ID & QR, Cover page, Full book QC, Ready for publishing. Other messages in the chat are ignored.</p></details>`; }
+NEET_Physics_G12_M-3_EMI_Objective_PDF QC - Academic Done on 21/12
+NEET_Physics_G12_M-3_EMI_Objective_PDF QC - Final Done</pre>
+  <p class="muted">Short names like EMI, MCM, AC, RO and WO work for Physics. Module can be left out when the chapter name is clear. Always say Theory or Objective. PDF QC is two steps: PDF QC - Academic and PDF QC - Final. "Objective Final setting" is recorded as Print Ready. Book steps: Book ID & QR, Cover page, Full book QC, Ready for publishing. Other messages in the chat are ignored.</p></details>`; }
 async function ibAct(action){
   const f=S.ib, keys=Object.keys(f.sel).filter(k=>f.sel[k]&&f.items.some(x=>x.key===k&&x.status===(f.show==="unmatched"?"unmatched":"pending")));
   if(!keys.length) return;
@@ -977,9 +979,11 @@ async function ibAct(action){
 }
 /* ---------- Plan dates (admin): module, subject or chapter level; the most specific date wins ---------- */
 const pdRaw=()=>S.plandatesRaw||{};
-function modDateC(e,m,code){ const o=pdRaw()[e+"|"+m]; return (o&&o[code])||((S.baseDates||{})[e+"|"+m]||{})[code]||""; }
-function subjDateC(e,m,sb,code){ const o=pdRaw()[e+"|"+m+"|"+sb]; return (o&&o[code])||modDateC(e,m,code); }
-function rowDateC(id,code){ const r=S.metaById[id], o=pdRaw()["ID:"+id]; return (o&&o[code])||subjDateC(r.Exam,r.Module,r.Subject,code); }
+// PDF QC - Final (OF) follows CMS Corrections at the same level unless it has its own date
+function modDateC(e,m,code){ const o=pdRaw()[e+"|"+m]; return (o&&o[code])||(code==="OF"?modDateC(e,m,"O5"):((S.baseDates||{})[e+"|"+m]||{})[code]||""); }
+function subjDateC(e,m,sb,code){ const o=pdRaw()[e+"|"+m+"|"+sb]; return (o&&o[code])||(code==="OF"&&!ownAbove(e,m,null,"OF")?subjDateC(e,m,sb,"O5"):modDateC(e,m,code)); }
+function rowDateC(id,code){ const r=S.metaById[id], o=pdRaw()["ID:"+id]; return (o&&o[code])||(code==="OF"&&!ownAbove(r.Exam,r.Module,r.Subject,"OF")?rowDateC(id,"O5"):subjDateC(r.Exam,r.Module,r.Subject,code)); }
+function ownAbove(e,m,sb,code){ const a=pdRaw()[e+"|"+m], b=sb?pdRaw()[e+"|"+m+"|"+sb]:null; return !!((a&&a[code])||(b&&b[code])); }
 function scopeDate(scope,code){ if(scope.startsWith("ID:")) return rowDateC(scope.slice(3),code); const [e,m,sb]=scope.split("|"); return sb?subjDateC(e,+m,sb,code):modDateC(e,+m,code); }
 function aboveDate(scope,code){ if(scope.startsWith("ID:")){ const r=S.metaById[scope.slice(3)]; return subjDateC(r.Exam,r.Module,r.Subject,code); } const [e,m,sb]=scope.split("|"); return sb?modDateC(e,+m,code):""; }
 const ownDate=(scope,code)=>!!((pdRaw()[scope]||{})[code]);

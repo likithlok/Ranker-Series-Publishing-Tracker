@@ -33,10 +33,10 @@ const VIEW_KEY = process.env.VIEW_KEY || "";                           // secret
 const SECRET = process.env.SESSION_SECRET || crypto.createHash("sha256")
   .update(["rs", ADMIN_PASSWORD, VIEW_PASSWORD, VIEW_KEY, ...Object.values(DEPT_PASSWORDS), ...Object.values(MEMBERS)].join("|")).digest("hex");
 const COL_CODE = { "T AI QC": "T1", "T SME Review": "T2", "T Correction": "T3", "T Final Setting": "T4", "O AI QC": "O1", "O SME Review": "O2", "O Correction": "O3",
-  "O PDF QC": "O4", "O CMS Corrections": "O5", "O QR Placement": "OQ", "O Print Ready": "O6",
+  "O PDF QC": "O4", "O CMS Corrections": "O5", "O PDF QC Final": "OF", "O QR Placement": "OQ", "O Print Ready": "O6",
   "Book ID & QR": "BQ", "Cover Page": "F1", "Full Book QC": "F2", "Ready for Publishing": "F3" };
 const DTP_COLS = ["T Final Setting", "O QR Placement", "O Print Ready"];
-const CHAPTER_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting", "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O QR Placement", "O Print Ready"];
+const CHAPTER_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting", "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O PDF QC Final", "O QR Placement", "O Print Ready"];
 function roleFor(password) {
   if (!password) return null;
   const eq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -66,12 +66,15 @@ const DEMO = MODE === "demo";
 
 const PLAN = JSON.parse(fs.readFileSync(path.join(__dirname, "plan.json"), "utf8"));
 const DATE_COLS = ["T AI QC", "T SME Review", "T Correction", "T Final Setting",
-  "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O QR Placement", "O Print Ready",
+  "O AI QC", "O SME Review", "O Correction", "O PDF QC", "O CMS Corrections", "O PDF QC Final", "O QR Placement", "O Print Ready",
   "Book ID & QR", "Cover Page", "Full Book QC", "Ready for Publishing"];
 const IDS = new Set(PLAN.rows.map(r => r.ID));
 
 // ---------- admin settings: step owners, steps not planned, planned dates ----------
 // Owners are kept per subject and step, with one name for NEET and one for JEE, like the Setup tab in Excel.
+// PDF QC was split in two (Jan 2027): "O PDF QC" (O4) is now PDF QC - Academic, and PDF QC - Final (OF) comes after
+// CMS Corrections. Final starts with the PDF QC owner and the CMS Corrections planned date unless set otherwise.
+for (const r of PLAN.rows) { const p = PLAN.plan[r.ID]; if (p && p.O4 && !p.OF) p.OF = [(p.O5 || p.O4)[0], p.O4[1]]; }
 const BASE_OWNERS = {};   // "Physics|T1" -> { NEET: "...", JEE: "..." }
 const BASE_DATES = {};    // "NEET|1" -> { T1: "2026-12-11", ... }  (every chapter of a module shares the step's planned date)
 for (const r of PLAN.rows) for (const [code, v] of Object.entries(PLAN.plan[r.ID] || {})) {
@@ -89,6 +92,8 @@ function teamNames() { const s = new Set(TEAM);
   for (const n of Object.keys(SETTINGS.people)) s.add(n);
   return [...s].sort((a, b) => a.localeCompare(b)); }
 function rowOwner(r, code) { const ov = SETTINGS.ownerov, a = ov["ID:" + r.ID], b = ov[r.Exam + "|" + r.Module + "|" + r.Subject];
+  if (code === "OF") { const o = SETTINGS.owners[r.Subject + "|OF"];   // PDF QC - Final follows the PDF QC - Academic owner unless set
+    return (a && a.OF) || (b && b.OF) || (o && o[r.Exam]) || rowOwner(r, "O4"); }
   return (a && a[code]) || (b && b[code]) || ownerOf(r.Subject, code, r.Exam); }   // people: name -> work email (for Teams)
 // Per-task extras: people the task is reassigned to (the owner is kept) and a comment. Key: "<row ID>|<step code>".
 let TASKS = {};
@@ -100,10 +105,12 @@ function ownerOf(subject, code, exam) { const o = SETTINGS.owners[subject + "|" 
 // or one chapter/book row ("ID:N1P01"). The most specific one wins.
 function rowPlanDate(r, code) {
   const pd = SETTINGS.plandates, a = pd["ID:" + r.ID], b = pd[r.Exam + "|" + r.Module + "|" + r.Subject];
+  if (code === "OF") { const m = pd[r.Exam + "|" + r.Module];   // PDF QC - Final follows CMS Corrections unless given its own date
+    return (a && a.OF) || (b && b.OF) || (m && m.OF) || rowPlanDate(r, "O5"); }
   return (a && a[code]) || (b && b[code]) || planDate(r.Exam, r.Module, code);
 }
 function planDate(exam, module, code) { const o = SETTINGS.plandates[exam + "|" + module]; return (o && o[code]) || (BASE_DATES[exam + "|" + module] || {})[code] || ""; }
-const isNotPlanned = (subject, code, exam) => !!SETTINGS.notplanned[subject + "|" + code + "|" + exam];
+const isNotPlanned = (subject, code, exam) => !!SETTINGS.notplanned[subject + "|" + code + "|" + exam] || (code === "OF" && !!SETTINGS.notplanned[subject + "|O4|" + exam]);
 function effectivePlan() {
   if (effCache) return effCache;
   const out = {};
@@ -220,7 +227,7 @@ async function callFlow(url, body) {
 const META = Object.fromEntries(PLAN.rows.map(r => [r.ID, r]));
 const STEP_LABEL = {
   "T AI QC": "Theory · AI QC", "T SME Review": "Theory · SME Review", "T Correction": "Theory · Correction", "T Final Setting": "Theory · Final Setting",
-  "O AI QC": "Objective · AI QC", "O SME Review": "Objective · SME Review", "O Correction": "Objective · Correction", "O PDF QC": "Objective · PDF QC",
+  "O AI QC": "Objective · AI QC", "O SME Review": "Objective · SME Review", "O Correction": "Objective · Correction", "O PDF QC": "Objective · PDF QC - Academic", "O PDF QC Final": "Objective · PDF QC - Final",
   "O CMS Corrections": "Objective · CMS Corrections", "O QR Placement": "Objective · QR Code Placement", "O Print Ready": "Objective · Print Ready",
   "Book ID & QR": "Book ID & QR Code Generation",
   "Cover Page": "Add Cover Page", "Full Book QC": "Full Book QC", "Ready for Publishing": "Ready for Publishing" };
@@ -365,7 +372,7 @@ async function receiveTeams(raw) {
   const from = senderName(b.from, b.email), at = nowIST(), plan = effectivePlan(), out = [];
   let n = 0;
   // Steps must be finished in order within each part; Book ID & QR is an early, separate step
-  const ORDER = { T: ["T1", "T2", "T3", "T4"], O: ["O1", "O2", "O3", "O4", "O5", "OQ", "O6"], F: ["F1", "F2", "F3"] };
+  const ORDER = { T: ["T1", "T2", "T3", "T4"], O: ["O1", "O2", "O3", "O4", "O5", "OF", "OQ", "O6"], F: ["F1", "F2", "F3"] };
   const rowsNow = Object.fromEntries((await getRows()).map(x => [x.ID, x]));
   const colOf = code => Object.keys(COL_CODE).find(c => COL_CODE[c] === code);
   const thisMsg = new Set();   // steps reported earlier in this same message count as done

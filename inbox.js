@@ -10,7 +10,9 @@ const STEP_WORDS = [            // longest phrases first; [code, phrase]
   ["F1", "add cover page"], ["F1", "cover page"], ["F1", "cover"],
   ["OQ", "qr code placement"], ["OQ", "qr placement"], ["OQ", "qr code"], ["OQ", "qr"],
   ["O5", "cms corrections"], ["O5", "cms correction"], ["O5", "cms"],
-  ["O4", "pdf qc"], ["O4", "pdf"],
+  ["O4", "pdf qc academic"], ["O4", "pdf qc - academic"], ["O4", "academic pdf qc"], ["O4", "pdf academic"], ["O4", "academic qc"],
+  ["OF", "pdf qc final"], ["OF", "pdf qc - final"], ["OF", "final pdf qc"], ["OF", "pdf final"], ["OF", "final qc"],
+  ["PDF?", "pdf qc"], ["PDF?", "pdf"],
   ["O6", "print ready"], ["O6", "print"],
   ["T4", "final setting"], ["T4", "setting"],
   ["X3", "correction incorporation"], ["X3", "corrections incorporated"], ["X3", "correction incorporated"], ["X3", "corrections"], ["X3", "correction"],
@@ -81,12 +83,13 @@ function parseLine(line, msgDate, rows, hasStep) {
     const re = new RegExp(`(^|[^a-z])${ph.replace(/[&]/g, "\\&").replace(/ /g, "\\s*")}([^a-z]|$)`);
     if (re.test(s)) { code = c; s = s.replace(re, " "); break; }
   }
-  if (!code) return { error: "couldn't tell which step (e.g. Objective SME Review, PDF QC, Cover page)" };
-  const OBJ_STEPS = "AI QC, SME Review, Correction, PDF QC, CMS Correction, QR Placement, Print Ready";
+  if (!code) return { error: "couldn't tell which step (e.g. Objective SME Review, PDF QC - Academic, Cover page)" };
+  if (code === "PDF?") return { error: "PDF QC is now two steps: say PDF QC - Academic or PDF QC - Final", noRetry: true };
+  const OBJ_STEPS = "AI QC, SME Review, Correction, PDF QC - Academic, CMS Correction, PDF QC - Final, QR Placement, Print Ready";
   const isBookStep = ["BQ", "F1", "F2", "F3"].includes(code);
   // Never guess the part: every chapter step must say Theory or Objective
   if (!isBookStep && part !== "theory" && part !== "objective")
-    return { error: "please say Theory or Objective (e.g. ... · Evolution · Objective · PDF QC · Done)", noRetry: true };
+    return { error: "please say Theory or Objective (e.g. ... · Evolution · Objective · PDF QC - Academic · Done)", noRetry: true };
   if (code.startsWith("X")) code = (part === "theory" ? "T" : "O") + code[1];
   if (code === "T4" && part === "objective") code = "O6";   // the team's "Objective Final setting" is Print Ready
   if (code[0] === "O" && part === "theory") return { error: "that is an Objective step, not Theory. Theory steps are: AI QC, SME Review, Correction, Final Setting", noRetry: true };
